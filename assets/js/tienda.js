@@ -214,7 +214,6 @@ async function enviarPedido(evento) {
     phone: $('f-telefono').value.trim(),
     email: $('f-correo').value.trim(),
     note:  $('f-nota').value.trim(),
-    whatsapp: $('f-whatsapp').checked,
     email_reminder: !!($('f-correo-aviso') && $('f-correo-aviso').checked),
   };
 

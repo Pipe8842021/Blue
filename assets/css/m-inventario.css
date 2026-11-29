@@ -1,0 +1,96 @@
+/* ============================================================
+   m-inventario.css — Inventario de insumos y margen de los servicios.
+   Lo usan admin/inventory.php, admin/finances.php (tarjeta de margen)
+   y cita.php (bloque de insumos, solo personal). Responsable: Felipe.
+   ============================================================ */
+
+.inv-positivo,
+.summary-card .value.inv-positivo { color: var(--confirmed, #10b981); }
+.inv-negativo,
+.summary-card .value.inv-negativo { color: var(--cancelled, #ef4444); }
+.inv-fuerte { font-weight: 600; }
+.inv-nota { margin-top: 14px; font-size: 12px; line-height: 1.7; color: var(--muted, #888); }
+.inv-nota a, .flash a { color: inherit; text-decoration: underline; }
+
+/* ── Pestañas y filtros ── */
+.inv-tabs { margin-bottom: 20px; }
+.inv-tabs .tab { text-decoration: none; white-space: nowrap; }
+.inv-rango { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted, #888); }
+
+/* ── Tablas ── */
+.inv-inactivo td:not(:last-child) { opacity: .55; }
+.inv-acciones { display: flex; align-items: center; gap: 8px; }
+.inv-detalle { max-width: 260px; color: var(--muted, #888); }
+.inv-enlace-cita { display: block; font-size: 12px; font-weight: 600; color: var(--teal-dark, #3aa89e); }
+.btn-action:disabled { opacity: .5; cursor: not-allowed; }
+
+.inv-pct { display: inline-flex; align-items: center; gap: 8px; }
+.inv-barra { width: 64px; height: 6px; border-radius: 99px; background: #eef0f2; overflow: hidden; }
+.inv-barra span { display: block; height: 100%; border-radius: 99px; background: var(--teal, #5bc4b8); }
+
+/* ── Ventanas ── */
+.inv-modal { max-width: 480px; }
+.inv-modal--ancho { max-width: 580px; }
+.inv-calculo { margin: 0 0 14px; font-size: 13px; line-height: 1.6; color: var(--muted, #888); }
+.form-field .inv-calculo {
+  margin: 0; padding: 10px 14px; border-radius: 10px;
+  background: var(--teal-light, rgba(91,196,184,.1)); color: var(--teal-dark, #3aa89e); font-weight: 600;
+}
+.inv-check { display: flex; align-items: center; gap: 9px; cursor: pointer; }
+.inv-check input { width: 16px; height: 16px; accent-color: var(--teal, #5bc4b8); }
+
+.inv-receta-fila {
+  display: grid; grid-template-columns: minmax(0, 1fr) 110px 34px 32px;
+  align-items: center; gap: 8px; margin-bottom: 10px;
+}
+.inv-unidad { font-size: 12px; color: var(--muted, #888); }
+.inv-quitar {
+  width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent;
+  font-size: 18px; line-height: 1; color: var(--muted, #888); cursor: pointer; transition: var(--t, .22s ease);
+}
+.inv-quitar:hover { background: #fee2e2; color: var(--cancelled, #ef4444); }
+.inv-resumen-receta {
+  margin: 16px 0 0; padding-top: 14px; border-top: 1px solid var(--border, #eee);
+  font-size: 13px; font-weight: 600;
+}
+
+/* ── Cifras de margen (Finanzas y vista de la cita) ── */
+.inv-margen { margin-bottom: 24px; }
+.inv-enlace { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--teal-dark, #3aa89e); }
+.inv-cifras { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 0; }
+.inv-cifras dt { margin-bottom: 4px; font-size: 12px; font-weight: 600; color: var(--muted, #777); }
+.inv-cifras dd { margin: 0; font-size: 20px; font-weight: 700; }
+
+/* ── Bloque de la vista de la cita ── */
+.inv-servicio { margin: 0 0 18px; padding: 0; border: 0; }
+.inv-servicio legend { margin-bottom: 8px; padding: 0; font-size: 14px; font-weight: 700; }
+.inv-linea {
+  display: grid; grid-template-columns: minmax(0, 1fr) 110px 34px;
+  align-items: center; gap: 10px; padding: 6px 0;
+}
+.inv-linea label { font-size: 13.5px; }
+.inv-linea label small { display: block; font-size: 11.5px; color: var(--pg-texto-2, #777); }
+.inv-linea input {
+  box-sizing: border-box; width: 100%; padding: 9px 11px; border: 1.5px solid var(--pg-borde, #e5e7eb); border-radius: 10px;
+  background: #fff; font-family: 'DM Sans', system-ui, sans-serif; font-size: 14px;
+}
+.inv-linea input:focus { outline: none; border-color: var(--pg-boton-a, #3aa89e); box-shadow: 0 0 0 3px var(--pg-teal-chip, rgba(91,196,184,.2)); }
+.inv-linea span { font-size: 12px; color: var(--pg-texto-2, #777); }
+.inv-agregar { margin-top: 6px; padding-top: 16px; border-top: 1px dashed var(--pg-borde, #e5e7eb); }
+.inv-cifras--cita { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--pg-borde, #e5e7eb); }
+.inv-cifras--cita dd { font-size: 17px; }
+
+/* En tarjetas (celular) los botones de la fila van abajo: arriba taparían el nombre. */
+@media (max-width: 768px) {
+  .inv-tabla td.td-titulo { padding-right: 0; }
+  .inv-tabla td.td-acciones { position: static; width: 100%; justify-content: flex-end; padding-top: 10px; }
+}
+
+@media (max-width: 560px) {
+  .inv-cifras { grid-template-columns: 1fr; gap: 12px; }
+  .inv-rango { width: 100%; }
+  .inv-rango input { flex: 1; min-width: 0; }
+  .inv-receta-fila { grid-template-columns: minmax(0, 1fr) 34px 32px; }
+  .inv-receta-fila select { grid-column: 1 / -1; }
+  .inv-linea { grid-template-columns: minmax(0, 1fr) 92px 28px; }
+}

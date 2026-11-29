@@ -182,10 +182,6 @@ $icoBolsa = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
         <textarea id="f-nota" rows="2" maxlength="<?= PEDIDO_NOTA_MAX ?>" placeholder="¿Algo que debamos saber?"></textarea>
       </div>
 
-      <label class="t-aviso">
-        <input type="checkbox" id="f-whatsapp" checked>
-        <span><strong>Avisarme por WhatsApp</strong><small>Te escribimos cuando tu pedido esté listo para recoger.</small></span>
-      </label>
       <?php if ($correoActivo): ?>
       <label class="t-aviso" id="aviso-correo" hidden>
         <input type="checkbox" id="f-correo-aviso" checked>

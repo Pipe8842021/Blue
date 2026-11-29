@@ -6,15 +6,14 @@
 //
 //     php tests/cancelaciones.php
 //
-//   1. Canal de WhatsApp (modo log)
+//   1. Teléfono para los enlaces de WhatsApp (wa.me)
 //   2. Política de cancelación: ¿puede cancelar el cliente?
 //   3. Cancelar y regla del abono (a tiempo se devuelve, tarde se pierde)
 //   4. Devolución del abono
 //   5. Notificaciones internas y novedades
 //   6. Por HTTP: el cliente cancela desde su enlace
 //
-// Crea usuarios, citas y pagos de prueba y los borra al terminar, junto
-// con los mensajes de WhatsApp que se guarden en logs/whatsapp/.
+// Crea usuarios, citas y pagos de prueba y los borra al terminar.
 // ============================================================
 
 if (PHP_SAPI !== 'cli') {
@@ -32,8 +31,6 @@ require_once __DIR__ . '/../includes/h-cancelaciones.php';
 // ── Utilidades de la suite ────────────────────────────────
 $resultado = ['ok' => 0, 'falla' => 0, 'omitida' => 0];
 $creado    = ['usuarios' => [], 'telefonos' => [], 'citas' => [], 'novedades' => []];
-$carpetaWhatsapp = __DIR__ . '/../logs/whatsapp';
-$whatsappAntes   = glob($carpetaWhatsapp . '/*.txt') ?: [];
 
 function seccion(string $titulo): void {
     echo "\n\033[1m{$titulo}\033[0m\n" . str_repeat('─', 60) . "\n";
@@ -73,8 +70,8 @@ function citaDePrueba(PDO $db, float $horas, ?int $staffId, bool $conAbono, stri
 
     $inicio = (int)(floor((time() + $horas * 3600) / 3600) * 3600);
     $db->prepare(
-        "INSERT INTO appointments (client_id, staff_id, date, time_start, time_end, total_duration, status, whatsapp_reminder)
-         VALUES (?, ?, ?, ?, ?, 60, 'confirmed', 1)"
+        "INSERT INTO appointments (client_id, staff_id, date, time_start, time_end, total_duration, status)
+         VALUES (?, ?, ?, ?, ?, 60, 'confirmed')"
     )->execute([$clienteId, $staffId, date('Y-m-d', $inicio), date('H:i:s', $inicio), date('H:i:s', $inicio + 3600)]);
     $citaId = (int)$db->lastInsertId();
     $creado['citas'][] = $citaId;
@@ -100,19 +97,6 @@ function notificacionesDe(PDO $db, int $userId, int $citaId, string $tipo): int 
     $s = $db->prepare('SELECT COUNT(*) FROM notifications WHERE user_id = ? AND appointment_id = ? AND type = ?');
     $s->execute([$userId, $citaId, $tipo]);
     return (int)$s->fetchColumn();
-}
-
-/** Mensajes de WhatsApp guardados en modo log desde que empezó la suite. */
-function whatsappNuevos(): array {
-    global $carpetaWhatsapp, $whatsappAntes;
-    return array_values(array_diff(glob($carpetaWhatsapp . '/*.txt') ?: [], $whatsappAntes));
-}
-
-function whatsappPara(string $digitos, string $plantilla): int {
-    return count(array_filter(whatsappNuevos(), function ($archivo) use ($digitos, $plantilla) {
-        $texto = (string)file_get_contents($archivo);
-        return str_contains($texto, $digitos) && str_contains($texto, $plantilla);
-    }));
 }
 
 function http(string $url, array $opciones = []): array {
@@ -146,7 +130,6 @@ function limpiar(): void {
             $db->prepare('DELETE FROM finances WHERE registered_by = ?')->execute([$id]);
             $db->prepare('DELETE FROM users WHERE id = ?')->execute([$id]);
         }
-        foreach (whatsappNuevos() as $archivo) @unlink($archivo);
     } catch (Throwable $e) {
         echo "\n\033[31mNo se pudieron borrar todos los datos de prueba: " . $e->getMessage() . "\033[0m\n";
     }
@@ -156,24 +139,15 @@ register_shutdown_function('limpiar');
 echo "\033[1mBlue Therapy — pruebas de cancelaciones y notificaciones\033[0m\n";
 $db     = getDB();
 $minimo = horasMinimasCancelacion();
-echo "Política: el cliente cancela hasta {$minimo} h antes · WhatsApp en modo: "
-   . (whatsappEnModoPrueba() ? 'log (no envía)' : 'envío real') . "\n";
+echo "Política: el cliente cancela hasta {$minimo} h antes\n";
 
 // ══════════════════════════════════════════════════════════
-seccion('1. Canal de WhatsApp');
+seccion('1. Teléfono para los enlaces de WhatsApp');
 // ══════════════════════════════════════════════════════════
-comprobar('Un celular local recibe el prefijo del país', telefonoWhatsapp('300 123 4567') === '573001234567');
-comprobar('Un celular con +57 queda igual', telefonoWhatsapp('+57 300 123 4567') === '573001234567');
-comprobar('Un número incompleto se descarta', telefonoWhatsapp('12345') === null);
-comprobar('Una plantilla desconocida no se envía', !enviarWhatsAppPlantilla('3001234567', 'no_existe', []));
-
-if (!whatsappEnModoPrueba()) {
-    omitir('Mensaje guardado en logs/whatsapp/', 'WhatsApp está en envío real: la suite no manda mensajes');
-} else {
-    $enviado = enviarWhatsAppPlantilla('3009998877', 'novedad_equipo', ['Prueba de canal', 'Hola equipo']);
-    comprobar('En modo log el mensaje se guarda en logs/whatsapp/',
-        $enviado && whatsappPara('573009998877', 'aviso_novedad_equipo') === 1);
-}
+comprobar('Un celular local recibe el prefijo del país', formatearTelefonoWhatsapp('300 123 4567') === '573001234567');
+comprobar('Un celular con +57 queda igual', formatearTelefonoWhatsapp('+57 300 123 4567') === '573001234567');
+comprobar('Un número incompleto se descarta', formatearTelefonoWhatsapp('12345') === null);
+comprobar('Ya no hay envío automático por Meta', !function_exists('enviarWhatsAppPlantilla') && !is_file(__DIR__ . '/../api/whatsapp_webhook.php'));
 
 // Equipo de prueba: una profesional y un administrador, ambos con celular.
 $staff = usuarioDePrueba($db, 'Prueba Cancelación Staff', 'staff', '3001110001');
@@ -213,10 +187,6 @@ comprobar('A tiempo, el abono queda por devolver', $r['abono'] === 'por_devolver
 
 comprobar('La profesional asignada recibe el aviso en la campana', notificacionesDe($db, $staff, $aTiempo, 'cita_cancelada') === 1);
 comprobar('El administrador también', notificacionesDe($db, $admin, $aTiempo, 'cita_cancelada') === 1);
-if (whatsappEnModoPrueba()) {
-    comprobar('Y les llega por WhatsApp', whatsappPara('573001110001', 'aviso_cita_cancelada') >= 1
-        && whatsappPara('573001110002', 'aviso_cita_cancelada') >= 1);
-}
 
 $r = cancelarCita($db, $aTiempo, 'cliente', null);
 comprobar('Una cita ya cancelada no se cancela dos veces', !$r['ok'], $r['msg']);
@@ -289,9 +259,6 @@ $paraAdmin = $db->prepare("SELECT COUNT(*) FROM notifications WHERE type = 'nove
 $paraAdmin->execute([$titulo, $admin]);
 comprobar('Una novedad le llega al equipo', $r['ok'] && (int)$paraStaff->fetchColumn() === 1, $r['msg']);
 comprobar('…pero no a quien la publica', (int)$paraAdmin->fetchColumn() === 0);
-if (whatsappEnModoPrueba()) {
-    comprobar('La novedad también sale por WhatsApp', whatsappPara('573001110001', 'aviso_novedad_equipo') >= 1);
-}
 
 // ══════════════════════════════════════════════════════════
 seccion('6. Por HTTP');

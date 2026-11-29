@@ -21,11 +21,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $chk = $db->prepare("SELECT COUNT(*) FROM appointments WHERE id=? AND staff_id=? AND status='confirmed'");
             $chk->execute([$id, $myId]);
             if ($chk->fetchColumn()) {
-                $db->beginTransaction();
-                $db->prepare("UPDATE appointments SET status='completed' WHERE id=?")->execute([$id]);
-                registrarIngresoCita($db, $id, $myId);
-                $db->commit();
-                setFlash('success', 'Cita marcada como atendida.');
+                $r = completarCita($db, $id, $myId);   // ingreso + descuento de insumos
+                setFlash($r['ok'] ? 'success' : 'error',
+                    textoConAvisos($r['ok'] ? 'Cita marcada como atendida.' : $r['msg'], $r['avisos']));
             } else {
                 setFlash('error', 'No puedes modificar esa cita.');
             }

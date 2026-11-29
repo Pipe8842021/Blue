@@ -92,12 +92,11 @@ Cada persona del equipo tiene un color (`users.color`, `#rrggbb`) para reconocer
   su correo si no tenía): la tienda no exige iniciar sesión.
 
 ### Aviso «ya está listo»
-- Al marcarlo **Listo** se avisa por los canales que el cliente aceptó: **correo** (si dejó correo
-  y el sitio puede enviarlos) y **WhatsApp** (plantilla `pedido_listo`).
-- Plantilla de WhatsApp a crear y aprobar en Meta (categoría Utilidad), igual que las demás:
-  `pedido_listo` con `{{1}}` nombre del cliente y `{{2}}` número de pedido (ej. `#12`).
-  Mientras `config/whatsapp.php` esté en modo `log`, el mensaje queda en `logs/whatsapp/`.
-- Si el cliente no dejó ningún canal, el panel lo dice para que el equipo le avise.
+- Al marcarlo **Listo** se avisa por **correo** (si el cliente lo pidió y el sitio puede enviarlos).
+- El detalle del pedido tiene el botón **Escribir por WhatsApp**, que abre el chat con el mensaje
+  ya redactado para que lo envíe una persona del equipo.
+- Si no salió el correo, el panel lo dice para que el equipo le avise.
+- *(2026-11-29)* Se retiró el envío automático por la API de Meta: exige Cámara de Comercio.
 
 ### Pendiente / por decidir con el cliente
 - **Envío a domicilio** (costo, zonas, cobro).

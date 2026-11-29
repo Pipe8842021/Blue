@@ -46,7 +46,7 @@ const booking = {
   timeStart: null,       // "HH:MM"
   timeEnd: null,         // "HH:MM"
   staffId: 0,            // profesional elegida; 0 = «cualquiera disponible»
-  name: '', phone: '', email: '', note: '', whatsapp: true, emailReminder: false
+  name: '', phone: '', email: '', note: '', emailReminder: false
 };
 
 let disponibilidad      = null; // última respuesta de api/availability.php
@@ -610,7 +610,6 @@ function guardarDatosContacto() {
   booking.phone    = document.getElementById('f-phone').value.trim();
   booking.email    = document.getElementById('f-email').value.trim();
   booking.note     = document.getElementById('f-note').value.trim();
-  booking.whatsapp = document.getElementById('f-whatsapp').checked;
   // Sin correo escrito el checkbox queda oculto (o no existe si la pasarela
   // de correo no está activa): en ambos casos no hay a dónde avisar.
   const chkCorreo = document.getElementById('f-email-reminder');
@@ -630,7 +629,6 @@ function datosReserva() {
     phone:          booking.phone,
     email:          booking.email,
     note:           booking.note,
-    whatsapp:       booking.whatsapp,
     email_reminder: booking.emailReminder,
   };
 }

@@ -25,7 +25,8 @@ Proyecto en equipo de 3 personas. Sin frameworks: PHP 8, MySQL y JavaScript puro
 - Citas con ciclo completo: pendiente, confirmada, completada o cancelada.
 - Calendario, clientes con historial, servicios, galería y finanzas con resumen mensual.
 - Panel del profesional (staff) con su agenda y sus citas.
-- Avisos por correo, recordatorio por WhatsApp y comprobante imprimible.
+- Inventario de insumos: cada cita completada los descuenta y muestra el margen real de cada servicio ([guía](docs/INVENTARIO.md)).
+- Avisos por correo, enlaces directos a WhatsApp y comprobante imprimible.
 
 ## Cómo está hecho
 
@@ -78,6 +79,8 @@ php tests/agendas.php
 php tests/cancelaciones.php
 php tests/correo.php
 php tests/tienda.php
+php tests/inventario.php
+php tests/xss_panel.php
 ```
 
 ## Estructura
@@ -100,4 +103,4 @@ Felipe Toro, Ana y Jhonatan. Cada integrante trabajó en su propia rama y sus m�
 
 ## Estado
 
-Funcional de extremo a extremo. Los pagos están integrados y probados en modo pruebas de Wompi. La integración de WhatsApp está preparada y espera la cuenta de Meta.
+Funcional de extremo a extremo. Los pagos están integrados y probados en modo pruebas de Wompi. WhatsApp se usa con enlaces manuales: la API de Meta se retiró porque exige Cámara de Comercio.

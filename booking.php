@@ -343,15 +343,6 @@ $correoActivo = correoActivo();
           <textarea id="f-note" rows="3" placeholder="¿Algo que debamos saber antes de tu cita?"></textarea>
         </div>
       </div>
-      <label class="whatsapp-label">
-        <input type="checkbox" id="f-whatsapp" checked>
-        <div class="whatsapp-toggle"></div>
-        <div class="whatsapp-text">
-          <strong>Recordatorio por WhatsApp</strong>
-          <span>Te enviaremos un mensaje de confirmación y recordatorio a tu número.</span>
-        </div>
-      </label>
-
       <?php if ($correoActivo): ?>
       <!-- Solo tiene sentido con un correo escrito: booking.js la muestra/oculta según ese campo. -->
       <label class="whatsapp-label" id="email-reminder-label" style="display:none;margin-top:12px">

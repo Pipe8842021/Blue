@@ -68,7 +68,7 @@ function entradaDePedido(array $items, array $extra = []): array {
     return array_merge([
         'items' => array_map(fn($id, $q) => ['id' => $id, 'qty' => $q], array_keys($items), array_values($items)),
         'name' => 'Prueba Tienda', 'phone' => telefonoDePrueba(), 'email' => 'prueba.tienda@blue.test',
-        'note' => '', 'whatsapp' => true, 'email_reminder' => true,
+        'note' => '', 'email_reminder' => true,
     ], $extra);
 }
 
@@ -327,7 +327,6 @@ comprobar('Y el stock no queda en negativo', stockDe($db, $ultimo) === 0, (strin
 seccion('7. Estados y aviso al cliente');
 
 $carpetaCorreos = __DIR__ . '/../logs/correos';
-$carpetaWhats   = __DIR__ . '/../logs/whatsapp';
 
 $r = cambiarEstadoPedido($db, $pedidoB, 'delivered');
 comprobar('No se salta pasos: pagado no pasa directo a entregado', !$r['ok'], $r['msg']);
@@ -338,14 +337,12 @@ comprobar('Pagado → en preparación', $r['ok'] && estadoDe($db, $pedidoB) === 
 $db->prepare('UPDATE products SET stock = 5 WHERE id = ?')->execute([$pocos]);
 
 $correosAntes = archivosEn($carpetaCorreos);
-$whatsAntes   = archivosEn($carpetaWhats);
 $listaCorreos = glob($carpetaCorreos . '/*') ?: [];
 $r      = cambiarEstadoPedido($db, $pedidoB, 'ready');
 $pedido = pedidoPorId($db, $pedidoB);
 comprobar('En preparación → listo', $r['ok'] && $pedido['status'] === 'ready', $r['msg']);
 comprobar('Al quedar listo se avisa al cliente por correo', archivosEn($carpetaCorreos) === $correosAntes + 1,
     (archivosEn($carpetaCorreos) - $correosAntes) . ' correo(s) nuevos');
-comprobar('Y por WhatsApp', archivosEn($carpetaWhats) === $whatsAntes + 1, (archivosEn($carpetaWhats) - $whatsAntes) . ' mensaje(s) nuevos');
 comprobar('Queda registrado cuándo se le avisó', $pedido['ready_notified_at'] !== null && $pedido['ready_at'] !== null);
 
 $nuevos = array_values(array_diff(glob($carpetaCorreos . '/*') ?: [], $listaCorreos));
@@ -361,13 +358,12 @@ $r = cambiarEstadoPedido($db, $pedidoB, 'ready');
 comprobar('Marcarlo listo dos veces no avisa dos veces', !$r['ok'] && archivosEn($carpetaCorreos) === $correosAntes + 1);
 
 // Un cliente que no aceptó avisos no recibe nada
-$pedidoG = pedidoDePrueba($db, [$libre => 1], ['whatsapp' => false, 'email_reminder' => false]);
+$pedidoG = pedidoDePrueba($db, [$libre => 1], ['email_reminder' => false]);
 registrarPagoManualPedido($db, $pedidoG, 'Nequi', $admin);
 $correosAntes = archivosEn($carpetaCorreos);
-$whatsAntes   = archivosEn($carpetaWhats);
 $r = cambiarEstadoPedido($db, $pedidoG, 'ready');
 comprobar('Sin avisos aceptados no se envía nada y se le dice al equipo', $r['ok'] && str_contains($r['msg'], 'Avísale')
-    && archivosEn($carpetaCorreos) === $correosAntes && archivosEn($carpetaWhats) === $whatsAntes, $r['msg']);
+    && archivosEn($carpetaCorreos) === $correosAntes, $r['msg']);
 
 $r = cambiarEstadoPedido($db, $pedidoB, 'delivered');
 comprobar('Listo → entregado', $r['ok'] && estadoDe($db, $pedidoB) === 'delivered');

@@ -145,7 +145,7 @@ require_once __DIR__ . '/../includes/admin_layout.php';
                 'spent' => formatPrice((float)$c['total_spent']),
                 'last' => $c['last_visit'] ? date('d M Y', strtotime($c['last_visit'])) : '—',
                 'tag' => $tag[0], 'tagClass' => $tag[1],
-                'wa' => preg_replace('/\D/', '', $c['phone']),
+                'wa' => formatearTelefonoWhatsapp((string)$c['phone']) ?? '',
                 'citas' => array_map(fn($x) => [
                     'date' => date('d M Y', strtotime($x['date'])),
                     'services' => $x['services'] ?? '—', 'status' => $x['status'],
@@ -178,10 +178,10 @@ require_once __DIR__ . '/../includes/admin_layout.php';
                     <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg>
                   </button>
                   <div class="rowmenu-panel">
-                    <button class="rowmenu-item primary" onclick='openFicha(<?= json_encode($ficha, JSON_HEX_APOS|JSON_HEX_QUOT) ?>)'>
+                    <button class="rowmenu-item primary" onclick="openFicha(<?= e(json_encode($ficha)) ?>)">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>Ficha</button>
 
-                    <button class="rowmenu-item" onclick='editClient(<?= json_encode($c, JSON_HEX_APOS|JSON_HEX_QUOT) ?>)'>
+                    <button class="rowmenu-item" onclick="editClient(<?= e(json_encode($c)) ?>)">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>Editar</button>
 
                     <div class="rowmenu-sep"></div>

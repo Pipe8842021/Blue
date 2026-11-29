@@ -33,7 +33,6 @@ function validarDatosReserva(array $in): array {
         'note'       => trim((string)($in['note']       ?? '')),
         // Servicio fuera del catálogo, con las palabras del cliente (espacios y saltos de línea colapsados).
         'otro_servicio' => trim((string)preg_replace('/\s+/u', ' ', (string)($in['otro_servicio'] ?? ''))),
-        'whatsapp'   => !empty($in['whatsapp']),
         'email_reminder' => !empty($in['email_reminder']),
         // Profesional elegida en el wizard; 0 = «cualquiera disponible».
         'staff_id'   => max(0, (int)($in['staff_id'] ?? 0)),
@@ -184,8 +183,8 @@ function crearReservaPendiente(PDO $db, array $d): array {
         // ── Crear la cita ─────────────────────────────────────────
         $db->prepare(
             "INSERT INTO appointments
-                (client_id, staff_id, date, time_start, time_end, total_duration, status, whatsapp_reminder, email_reminder, notes, other_service)
-             VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)"
+                (client_id, staff_id, date, time_start, time_end, total_duration, status, email_reminder, notes, other_service)
+             VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)"
         )->execute([
             $clientId,
             $staffId,
@@ -193,7 +192,6 @@ function crearReservaPendiente(PDO $db, array $d): array {
             $d['time_start'] . ':00',
             $horaFin . ':00',
             $totalMin,
-            $d['whatsapp'] ? 1 : 0,
             $d['email_reminder'] ? 1 : 0,
             $d['note'] ?: null,
             $otroServicio !== '' ? $otroServicio : null,

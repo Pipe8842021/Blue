@@ -21,6 +21,26 @@ function telefonoNegocioDigitos(): string {
     return preg_replace('/\D+/', '', datoNegocio('telefono'));
 }
 
+/** Indicativo que se antepone a los celulares locales de 10 dígitos (Colombia). */
+const PREFIJO_PAIS_TELEFONO = '57';
+
+/**
+ * Teléfono de un cliente en el formato de los enlaces wa.me: solo dígitos y con
+ * código de país. "300 123 4567" → "573001234567". null si no parece un número.
+ *
+ * Solo arma el enlace que abre WhatsApp en el dispositivo del equipo: el sistema
+ * no envía mensajes por su cuenta.
+ */
+function formatearTelefonoWhatsapp(string $telefono): ?string {
+    $digitos = preg_replace('/\D+/', '', $telefono);
+
+    // Celular colombiano sin indicativo: 10 dígitos que empiezan por 3.
+    if (strlen($digitos) === 10 && $digitos[0] === '3') {
+        return PREFIJO_PAIS_TELEFONO . $digitos;
+    }
+    return strlen($digitos) >= 11 && strlen($digitos) <= 15 ? $digitos : null;
+}
+
 /** Minutos que ocupa en la agenda una cita de «Otro servicio» (mínimo 15). */
 function duracionOtroServicio(): int {
     return max(15, (int)(configNegocio()['otro_servicio_minutos'] ?? 30));

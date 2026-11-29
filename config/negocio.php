@@ -5,7 +5,7 @@
 // Un solo lugar para lo que se muestra en el sitio público, el wizard
 // de reservas, la vista de estado de la cita y los correos al cliente.
 //
-// Meta (WhatsApp) y Wompi comparan estos datos con los documentos del
+// Wompi compara estos datos con los documentos del
 // negocio: nombre, dirección y teléfono deben quedar EXACTAMENTE igual
 // que en la Cámara de Comercio.
 //

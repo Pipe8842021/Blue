@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/session.php';
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/h-rentabilidad.php';
 
 // Cabeceras de seguridad — panel con datos financieros sensibles.
 header('X-Frame-Options: DENY');
@@ -124,9 +125,13 @@ if (($_GET['export'] ?? '') === 'csv') {
     exit;
 }
 
+// Margen de los servicios realizados en el periodo (precio − insumos gastados).
+$margen = inventarioDisponible($db) ? resumenRentabilidad($db, $fFrom, $fTo) : null;
+
 $pageTitle  = 'Finanzas';
 $activePage = 'finances';
-$extraCss   = ['/Blue/assets/css/m-finanzas.css'];
+$extraCss   = ['/Blue/assets/css/m-finanzas.css',
+               '/Blue/assets/css/m-inventario.css?v=' . @filemtime(__DIR__ . '/../assets/css/m-inventario.css')];
 require_once __DIR__ . '/../includes/admin_layout.php';
 ?>
 
@@ -156,6 +161,26 @@ require_once __DIR__ . '/../includes/admin_layout.php';
     <div class="value" style="<?= $balance < 0 ? 'color:var(--cancelled)' : '' ?>"><?= formatPrice($balance) ?></div>
   </div>
 </div>
+
+<?php if ($margen !== null): ?>
+<!-- Margen real: lo que dejan los servicios después de sus insumos -->
+<div class="card inv-margen">
+  <div class="card-header">
+    <span class="card-title">Margen de los servicios</span>
+    <a class="inv-enlace" href="/Blue/admin/inventory.php?tab=rentabilidad&amp;date_from=<?= urlencode($fFrom) ?>&amp;date_to=<?= urlencode($fTo) ?>">Ver detalle por servicio</a>
+  </div>
+  <div class="card-body">
+    <dl class="inv-cifras">
+      <div><dt>Servicios realizados (<?= (int)$margen['servicios'] ?>)</dt><dd><?= formatPrice($margen['ingresos']) ?></dd></div>
+      <div><dt>Insumos gastados</dt><dd class="inv-negativo">− <?= formatPrice($margen['costo']) ?></dd></div>
+      <div><dt>Margen<?= $margen['margen_pct'] !== null ? ' · ' . e(formatearNumero($margen['margen_pct'], 1)) . '%' : '' ?></dt>
+           <dd class="<?= $margen['margen'] < 0 ? 'inv-negativo' : 'inv-positivo' ?>"><?= formatPrice($margen['margen']) ?></dd></div>
+    </dl>
+    <p class="inv-nota">No es el balance de arriba: el balance cuenta el dinero que entró y salió (las compras de insumos son egresos);
+      el margen cuenta solo lo que gastó cada servicio realizado.</p>
+  </div>
+</div>
+<?php endif; ?>
 
 <!-- Gráfico ingresos vs egresos -->
 <?php if (!empty($chartRows)): ?>

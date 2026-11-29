@@ -3,9 +3,7 @@
  * h-notificaciones.php — Avisos internos para el equipo (campana del panel).
  * Responsable: Felipe.
  *
- * Una fila en `notifications` por aviso y por persona. Algunos tipos además
- * llegan por WhatsApp a quien tenga celular en su usuario (config/whatsapp.php
- * → avisos_equipo): cancelaciones y novedades.
+ * Una fila en `notifications` por aviso y por persona.
  *
  * Tipos:
  *   reserva_nueva  · un cliente reservó en línea
@@ -17,7 +15,6 @@
  * llaman después de reservar, pagar o cancelar atrapan sus propios errores.
  */
 
-require_once __DIR__ . '/h-whatsapp.php';
 require_once __DIR__ . '/h-reservas.php';   // citaConDetalle(), serviciosDeCita()
 
 /**
@@ -57,22 +54,13 @@ function destinatariosDeCita(PDO $db, ?int $staffId, ?int $excluirUsuario = null
 }
 
 /**
- * Aviso en la campana y, si el tipo lo tiene activo, también por WhatsApp.
+ * Aviso en la campana, sin tumbar la acción que lo provoca si algo falla.
  * @param array $destinatarios salida de destinatariosDeCita() (o del mismo formato)
  */
 function avisarAlEquipo(PDO $db, array $destinatarios, string $tipo, string $titulo, string $cuerpo,
-                        ?string $url, ?int $citaId, ?string $plantillaWhatsapp = null, array $variablesWhatsapp = []): void {
+                        ?string $url, ?int $citaId): void {
     try {
         notificar($db, array_keys($destinatarios), $tipo, $titulo, $cuerpo, $url, $citaId);
-
-        $porWhatsapp = in_array($tipo, (array)(configWhatsApp()['avisos_equipo'] ?? []), true);
-        if (!$porWhatsapp || $plantillaWhatsapp === null) return;
-
-        foreach ($destinatarios as $persona) {
-            if (!empty($persona['phone'])) {
-                enviarWhatsAppPlantilla((string)$persona['phone'], $plantillaWhatsapp, $variablesWhatsapp);
-            }
-        }
     } catch (Throwable $e) {
         error_log('[Blue/Avisos] No se pudo avisar al equipo (' . $tipo . '): ' . $e->getMessage());
     }
@@ -126,7 +114,7 @@ function publicarNovedad(PDO $db, int $actorId, string $titulo, string $mensaje)
         return ['ok' => false, 'msg' => 'No hay más personas activas en el equipo para avisar.'];
     }
 
-    avisarAlEquipo($db, $equipo, 'novedad', $titulo, $mensaje, null, null, 'novedad_equipo', [$titulo, $mensaje ?: $titulo]);
+    avisarAlEquipo($db, $equipo, 'novedad', $titulo, $mensaje, null, null);
     return ['ok' => true, 'msg' => 'Novedad enviada a ' . count($equipo) . ' persona(s) del equipo.'];
 }
 

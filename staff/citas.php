@@ -38,16 +38,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
         } elseif (in_array($action, ['confirm','complete'], true)) {
-            $map = ['confirm' => 'confirmed', 'complete' => 'completed'];
             $chk = $db->prepare("SELECT COUNT(*) FROM appointments WHERE id=? AND staff_id=?");
             $chk->execute([$id, $myId]);
             if ($chk->fetchColumn()) {
-                $db->beginTransaction();
-                $db->prepare("UPDATE appointments SET status=? WHERE id=?")->execute([$map[$action], $id]);
-                if ($action === 'complete') registrarIngresoCita($db, $id, $myId);
-                $db->commit();
-                avisarPorCorreoSiCorresponde($db, $id, ['confirm' => 'confirmada', 'complete' => 'completada'][$action]);
-                setFlash('success', 'Cita actualizada.');
+                if ($action === 'complete') {
+                    $r = completarCita($db, $id, $myId);   // ingreso + descuento de insumos
+                } else {
+                    $db->prepare("UPDATE appointments SET status='confirmed' WHERE id=?")->execute([$id]);
+                    $r = ['ok' => true, 'msg' => '', 'avisos' => sincronizarInsumosDeCita($db, $id, $myId)];
+                }
+                if ($r['ok']) avisarPorCorreoSiCorresponde($db, $id, ['confirm' => 'confirmada', 'complete' => 'completada'][$action]);
+                setFlash($r['ok'] ? 'success' : 'error', textoConAvisos($r['ok'] ? 'Cita actualizada.' : $r['msg'], $r['avisos']));
             }
         }
     } catch (Exception $e) {
@@ -155,7 +156,7 @@ require_once __DIR__ . '/_layout.php';
                   <?= botonAccionCita('cancel', $a['id'], $returnQs, 'danger', 'Cancelar', '¿Cancelar esta cita? Se avisará al cliente y al equipo.', $icoCancel) ?>
                 <?php endif; ?>
                 <a class="rowmenu-item" href="/Blue/cita.php?id=<?= (int)$a['id'] ?>"><?= $icoPago ?>Ver estado y pagos</a>
-                <button class="rowmenu-item" onclick='openEditarCita(<?= json_encode($data, JSON_HEX_APOS|JSON_HEX_QUOT) ?>)'><?= $icoEdit ?>Editar</button>
+                <button class="rowmenu-item" onclick="openEditarCita(<?= e(json_encode($data)) ?>)"><?= $icoEdit ?>Editar</button>
                 <div class="rowmenu-sep"></div>
                 <?= botonAccionCita('delete', $a['id'], $returnQs, 'danger', 'Eliminar', '¿Eliminar esta cita?', $icoTrash) ?>
               </div>

@@ -87,33 +87,13 @@ CREATE TABLE IF NOT EXISTS notifications (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
--- WhatsApp: mensajes y conversaciones (tarea 1)
+-- WhatsApp por la API de Meta: RETIRADO (2026-11-29)
 -- ------------------------------------------------------------
--- `wa_messages` guarda lo que entra y lo que sale, con el id que
--- asigna Meta para no procesar dos veces el mismo mensaje (Meta
--- reintenta los eventos del webhook).
--- `wa_conversations` recuerda en qué punto del menú va cada número.
+-- El centro no tiene Cámara de Comercio, que Meta exige para
+-- verificar la cuenta. Estas tablas solo las usaba el bot.
 -- ============================================================
-CREATE TABLE IF NOT EXISTS wa_messages (
-    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    direction     ENUM('in','out') NOT NULL,
-    phone         VARCHAR(20)   NOT NULL COMMENT 'Solo dígitos, con código de país',
-    wa_message_id VARCHAR(64)   NULL COMMENT 'Id del mensaje en Meta (solo los entrantes)',
-    body          VARCHAR(1000) NULL,
-    template      VARCHAR(60)   NULL COMMENT 'Plantilla usada, si el saliente fue con plantilla',
-    created_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY uq_wa_messages_meta (wa_message_id),
-    KEY idx_wa_messages_phone (phone, created_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS wa_conversations (
-    phone        VARCHAR(20) NOT NULL PRIMARY KEY COMMENT 'Solo dígitos, con código de país',
-    state        VARCHAR(30) NOT NULL DEFAULT 'menu' COMMENT 'En qué paso del menú va',
-    data         TEXT        NULL COMMENT 'Contexto del paso, en JSON',
-    last_in_at   DATETIME    NULL,
-    last_out_at  DATETIME    NULL,
-    updated_at   DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+DROP TABLE IF EXISTS wa_messages;
+DROP TABLE IF EXISTS wa_conversations;
 
 -- ============================================================
 -- «Otro servicio» en la reserva en línea (mejora 1 de la revisión 2)
@@ -238,3 +218,91 @@ CREATE TABLE IF NOT EXISTS order_payments (
 
 -- Los avisos de la campana pueden apuntar a un pedido (y no solo a una cita).
 ALTER TABLE notifications ADD COLUMN IF NOT EXISTS order_id INT UNSIGNED NULL AFTER appointment_id;
+
+-- ============================================================
+-- Inventario de insumos y rentabilidad por servicio
+-- ------------------------------------------------------------
+-- Insumos = lo que se GASTA al hacer un servicio. Es distinto de
+-- `products`, que es lo que la tienda le VENDE al cliente.
+--
+--   supplies                existencias y costo promedio por unidad
+--   service_supplies        cuánto de cada insumo se lleva un servicio
+--   supply_movements        historial: compras, consumos, devoluciones y ajustes
+--   service_records         un servicio realizado (precio del momento)
+--   service_record_supplies lo que se gastó en ese servicio (costo del momento)
+--
+-- Al completar una cita se llena service_records a partir de la receta y se
+-- descuentan las existencias (includes/h-consumo-insumos.php). El margen de
+-- cada servicio sale de esas dos últimas tablas.
+-- ============================================================
+CREATE TABLE IF NOT EXISTS supplies (
+    id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    name       VARCHAR(150)  NOT NULL,
+    unit       ENUM('und','ml','g') NOT NULL DEFAULT 'und',
+    stock      DECIMAL(12,2) NOT NULL DEFAULT 0.00 COMMENT 'En la unidad base; negativo = se gastó más de lo registrado',
+    min_stock  DECIMAL(12,2) NOT NULL DEFAULT 0.00 COMMENT 'Con esto o menos se avisa que se está acabando',
+    unit_cost  DECIMAL(14,4) NOT NULL DEFAULT 0.0000 COMMENT 'Costo promedio ponderado de una unidad',
+    active     TINYINT(1)    NOT NULL DEFAULT 1,
+    created_at DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_supplies_name (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS service_supplies (
+    service_id INT UNSIGNED  NOT NULL,
+    supply_id  INT UNSIGNED  NOT NULL,
+    quantity   DECIMAL(10,2) NOT NULL COMMENT 'Cuánto se gasta en una sesión del servicio',
+    PRIMARY KEY (service_id, supply_id),
+    KEY idx_service_supplies_insumo (supply_id),
+    CONSTRAINT fk_service_supplies_service FOREIGN KEY (service_id) REFERENCES services(id) ON DELETE CASCADE,
+    CONSTRAINT fk_service_supplies_supply  FOREIGN KEY (supply_id)  REFERENCES supplies(id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS supply_movements (
+    id             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    supply_id      INT UNSIGNED  NOT NULL,
+    type           ENUM('purchase','consumption','return','adjustment') NOT NULL,
+    quantity       DECIMAL(12,2) NOT NULL COMMENT 'Con signo: positivo entra, negativo sale',
+    unit_cost      DECIMAL(14,4) NOT NULL DEFAULT 0.0000,
+    total_cost     DECIMAL(12,2) NOT NULL DEFAULT 0.00 COMMENT 'Con el mismo signo que quantity',
+    appointment_id INT UNSIGNED  NULL,
+    finance_id     INT UNSIGNED  NULL COMMENT 'Egreso creado en Finanzas por la compra',
+    note           VARCHAR(255)  NULL,
+    created_by     INT UNSIGNED  NULL,
+    moved_on       DATE          NOT NULL,
+    created_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_supply_movements_insumo (supply_id, moved_on),
+    KEY idx_supply_movements_fecha  (moved_on, type),
+    CONSTRAINT fk_supply_movements_supply  FOREIGN KEY (supply_id)      REFERENCES supplies(id)     ON DELETE CASCADE,
+    CONSTRAINT fk_supply_movements_appt    FOREIGN KEY (appointment_id) REFERENCES appointments(id) ON DELETE SET NULL,
+    CONSTRAINT fk_supply_movements_finance FOREIGN KEY (finance_id)     REFERENCES finances(id)     ON DELETE SET NULL,
+    CONSTRAINT fk_supply_movements_user    FOREIGN KEY (created_by)     REFERENCES users(id)        ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Nombre y precio se copian: el historial no cambia si luego cambia el catálogo.
+-- Si se borra la cita, el registro se conserva (igual que su ingreso en Finanzas).
+CREATE TABLE IF NOT EXISTS service_records (
+    id             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    appointment_id INT UNSIGNED  NULL,
+    service_id     INT UNSIGNED  NULL COMMENT 'NULL = «Otro servicio» o servicio ya borrado',
+    service_name   VARCHAR(150)  NOT NULL,
+    price          DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    performed_on   DATE          NOT NULL,
+    created_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_service_records_cita  (appointment_id),
+    KEY idx_service_records_fecha (performed_on),
+    CONSTRAINT fk_service_records_appt    FOREIGN KEY (appointment_id) REFERENCES appointments(id) ON DELETE SET NULL,
+    CONSTRAINT fk_service_records_service FOREIGN KEY (service_id)     REFERENCES services(id)     ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS service_record_supplies (
+    id        INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    record_id INT UNSIGNED  NOT NULL,
+    supply_id INT UNSIGNED  NOT NULL,
+    quantity  DECIMAL(10,2) NOT NULL,
+    unit_cost DECIMAL(14,4) NOT NULL DEFAULT 0.0000,
+    UNIQUE KEY uq_record_supply (record_id, supply_id),
+    KEY idx_record_supplies_insumo (supply_id),
+    CONSTRAINT fk_record_supplies_record FOREIGN KEY (record_id) REFERENCES service_records(id) ON DELETE CASCADE,
+    CONSTRAINT fk_record_supplies_supply FOREIGN KEY (supply_id) REFERENCES supplies(id)        ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

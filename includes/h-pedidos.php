@@ -10,7 +10,7 @@
  *      si no, el pedido queda «por pagar» y el equipo lo cobra y lo marca pagado
  *      (registrarPagoManualPedido()).
  *   3. Pagado → el equipo lo prepara → lo marca «Listo» → el cliente recibe el aviso
- *      (correo y/o WhatsApp) para que pase por él → «Entregado».
+ *      por correo (si lo pidió) para que pase por él → «Entregado».
  *   4. Si el pago no se completa a tiempo, o el equipo cancela, el pedido se anula y
  *      el stock vuelve (anularPedido()).
  *
@@ -166,7 +166,7 @@ function pedidosPorAtender(PDO $db): int {
 /**
  * Normaliza y valida lo que llega del navegador.
  *
- * @param array $in items [{id, qty}] · name · phone · email · note · whatsapp · email_reminder
+ * @param array $in items [{id, qty}] · name · phone · email · note · email_reminder
  * @return array ['errores' => string[], 'datos' => array] (datos['items'] = [productoId => unidades])
  */
 function validarDatosPedido(array $in): array {
@@ -183,7 +183,6 @@ function validarDatosPedido(array $in): array {
         'phone'          => trim((string)($in['phone'] ?? '')),
         'email'          => trim((string)($in['email'] ?? '')),
         'note'           => trim((string)preg_replace('/\s+/u', ' ', (string)($in['note'] ?? ''))),
-        'whatsapp'       => !empty($in['whatsapp']),
         'email_reminder' => !empty($in['email_reminder']),
         // Solo se recoge en el centro por ahora; el envío a domicilio está pendiente de definir.
         'delivery_type'  => 'pickup',
@@ -269,11 +268,11 @@ function crearPedido(PDO $db, array $d): array {
         $token     = bin2hex(random_bytes(16));
 
         $db->prepare(
-            "INSERT INTO orders (client_id, status, delivery_type, total, notes, token, email_reminder, whatsapp_reminder)
-             VALUES (?, 'pending_payment', ?, ?, ?, ?, ?, ?)"
+            "INSERT INTO orders (client_id, status, delivery_type, total, notes, token, email_reminder)
+             VALUES (?, 'pending_payment', ?, ?, ?, ?, ?)"
         )->execute([
             $clienteId, $d['delivery_type'], round($total, 2), $d['note'] ?: null, $token,
-            $d['email_reminder'] ? 1 : 0, $d['whatsapp'] ? 1 : 0,
+            $d['email_reminder'] ? 1 : 0,
         ]);
         $pedidoId = (int)$db->lastInsertId();
 
@@ -662,7 +661,7 @@ function cambiarEstadoPedido(PDO $db, int $pedidoId, string $nuevo): array {
         $avisado = avisarPedidoAlCliente($db, $pedidoId, 'listo');
         return ['ok' => true, 'msg' => $avisado
             ? 'Pedido listo. Le avisamos al cliente.'
-            : 'Pedido listo, pero no pudimos avisarle al cliente (no dejó correo ni WhatsApp). Avísale tú.'];
+            : 'Pedido listo, pero no pudimos avisarle al cliente por correo. Avísale tú.'];
     }
     return ['ok' => true, 'msg' => $nuevo === 'preparing' ? 'Pedido en preparación.' : 'Pedido entregado.'];
 }
@@ -754,11 +753,11 @@ function correoPedido(array $pedido, array $items, string $evento, string $url):
 }
 
 /**
- * Avisa al cliente por los canales que aceptó: correo (todos los eventos) y WhatsApp
- * (solo «listo», con plantilla). Nunca lanza: avisar no debe romper la acción que lo provoca.
+ * Avisa al cliente por correo, si lo pidió. Nunca lanza: avisar no debe romper la
+ * acción que lo provoca.
  *
  * @param string $evento 'recibido' · 'pagado' · 'listo' · 'cancelado'
- * @return bool true si se avisó por al menos un canal
+ * @return bool true si el aviso salió
  */
 function avisarPedidoAlCliente(PDO $db, int $pedidoId, string $evento): bool {
     try {
@@ -768,13 +767,7 @@ function avisarPedidoAlCliente(PDO $db, int $pedidoId, string $evento): bool {
         $enviado = false;
         if ((int)$pedido['email_reminder'] === 1 && !empty($pedido['cliente_correo'])) {
             $m = correoPedido($pedido, itemsDePedido($db, $pedidoId), $evento, urlEstadoPedido($pedido));
-            $enviado = enviarCorreo($pedido['cliente_correo'], $pedido['cliente_nombre'], $m['asunto'], $m['html']) || $enviado;
-        }
-
-        if ($evento === 'listo' && (int)$pedido['whatsapp_reminder'] === 1 && !empty($pedido['cliente_telefono'])) {
-            // {{1}} nombre del cliente · {{2}} número de pedido
-            $enviado = enviarWhatsAppPlantilla($pedido['cliente_telefono'], 'pedido_listo_cliente',
-                [$pedido['cliente_nombre'], '#' . $pedidoId]) || $enviado;
+            $enviado = enviarCorreo($pedido['cliente_correo'], $pedido['cliente_nombre'], $m['asunto'], $m['html']);
         }
 
         if ($evento === 'listo' && $enviado) {
