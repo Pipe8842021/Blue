@@ -295,6 +295,20 @@ CREATE TABLE IF NOT EXISTS service_records (
     CONSTRAINT fk_service_records_service FOREIGN KEY (service_id)     REFERENCES services(id)     ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ============================================================
+-- Configuración editable desde el panel (2026-11-29)
+-- ------------------------------------------------------------
+-- Datos del negocio, textos de la portada, reglas y logo. Lo que no esté
+-- aquí sale de config/negocio.php (los valores de fábrica).
+-- ============================================================
+CREATE TABLE IF NOT EXISTS settings (
+    clave      VARCHAR(60)  NOT NULL PRIMARY KEY,
+    valor      TEXT         NOT NULL,
+    updated_by INT UNSIGNED NULL,
+    updated_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_settings_user FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS service_record_supplies (
     id        INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     record_id INT UNSIGNED  NOT NULL,

@@ -66,7 +66,9 @@ $placeholders = [
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Blue Therapy — Tu momento de bienestar</title>
+  <title><?= e(datoNegocio('nombre')) ?> — Tu momento de bienestar</title>
+  <?= enlaceIconoNegocio() ?>
+  <style>.footer-redes{display:flex;flex-wrap:wrap;gap:16px;margin-top:14px}.footer-redes a{color:inherit;font-weight:600;text-underline-offset:3px}.footer-redes a:hover{text-decoration:underline}</style>
   <meta name="description" content="Centro especializado en tratamientos corporales, faciales, depilación láser, spa y terapias biológicas. Reserva tu cita en línea.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -198,7 +200,7 @@ nav {
 ──────────────────────────────────────── */
 .stats {
   background: var(--dark); padding: 56px 40px;
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 0;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0;
 }
 .stat {
   text-align: center; padding: 20px;
@@ -473,13 +475,15 @@ footer { background: var(--dark); color: rgba(255,255,255,0.7); padding: 60px 40
 <!-- ════════════════ NAVBAR ════════════════ -->
 <nav id="navbar">
   <div class="nav-logo">
+    <?php if ($logo = imagenLogoNegocio(46)): echo $logo; else: [$marca1, $marca2] = partesNombreNegocio(); ?>
     <div class="nav-logo-circle">
       <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5S13.38 11.5 12 11.5z"/></svg>
     </div>
     <div class="nav-logo-text">
-      <span>Blue</span>
-      <span>THERAPY</span>
+      <span><?= e($marca1) ?></span>
+      <span><?= e(mb_strtoupper($marca2)) ?></span>
     </div>
+    <?php endif; ?>
   </div>
 
   <div class="nav-links">
@@ -515,9 +519,9 @@ footer { background: var(--dark); color: rgba(255,255,255,0.7); padding: 60px 40
 <!-- ════════════════ HERO ════════════════ -->
 <section class="hero" id="inicio">
   <div class="hero-inner">
-    <div class="hero-badge">Tu momento de bienestar te espera</div>
-    <h1>Reserva tu momento<br>de <span class="accent">bienestar</span></h1>
-    <p>Descubre una experiencia única de relajación y belleza. Tratamientos personalizados con la más alta tecnología para realzar tu belleza natural.</p>
+    <?php if (datoNegocio('hero_etiqueta') !== ''): ?><div class="hero-badge"><?= e(datoNegocio('hero_etiqueta')) ?></div><?php endif; ?>
+    <h1 style="text-wrap:balance"><?= e(datoNegocio('hero_titulo')) ?> <span class="accent"><?= e(datoNegocio('hero_destacado')) ?></span></h1>
+    <p><?= e(datoNegocio('hero_texto')) ?></p>
     <div class="hero-buttons">
       <button class="btn-primary" onclick="window.location.href='/Blue/booking.php'">
         Agendar Cita
@@ -531,36 +535,28 @@ footer { background: var(--dark); color: rgba(255,255,255,0.7); padding: 60px 40
 </section>
 
 
+<?php
+// Cifras de la portada (Configuración → Página de inicio). Las vacías no se muestran.
+$cifras = array_filter([
+    'cifra_clientes'     => ['Clientes Felices', '<path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/>'],
+    'cifra_calificacion' => ['Calificación', '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>'],
+    'cifra_experiencia'  => ['Años de Experiencia', '<circle cx="12" cy="8" r="6"/><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"/>'],
+    'cifra_tratamientos' => ['Tratamientos Realizados', '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>'],
+], fn($clave) => datoNegocio($clave) !== '', ARRAY_FILTER_USE_KEY);
+?>
+<?php if ($cifras): ?>
 <section class="stats">
+  <?php foreach ($cifras as $clave => [$etiqueta, $icono]): $valor = datoNegocio($clave); $mas = str_ends_with($valor, '+'); ?>
   <div class="stat">
     <div class="stat-icon">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><?= $icono ?></svg>
     </div>
-    <div class="stat-num">2,500<span style="font-size:22px">+</span></div>
-    <div class="stat-label">Clientes Felices</div>
+    <div class="stat-num"><?= e($mas ? substr($valor, 0, -1) : $valor) ?><?php if ($mas): ?><span style="font-size:22px">+</span><?php endif; ?></div>
+    <div class="stat-label"><?= e($etiqueta) ?></div>
   </div>
-  <div class="stat">
-    <div class="stat-icon">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-    </div>
-    <div class="stat-num">4.9</div>
-    <div class="stat-label">Calificación</div>
-  </div>
-  <div class="stat">
-    <div class="stat-icon">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"/></svg>
-    </div>
-    <div class="stat-num">15<span style="font-size:22px">+</span></div>
-    <div class="stat-label">Años de Experiencia</div>
-  </div>
-  <div class="stat">
-    <div class="stat-icon">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-    </div>
-    <div class="stat-num">5,000<span style="font-size:22px">+</span></div>
-    <div class="stat-label">Tratamientos Realizados</div>
-  </div>
+  <?php endforeach; ?>
 </section>
+<?php endif; ?>
 
 
 <!-- ════════════════ STATS ════════════════ -->
@@ -734,7 +730,7 @@ footer { background: var(--dark); color: rgba(255,255,255,0.7); padding: 60px 40
 
       <?php foreach ($gallery_images as $img): ?>
         <div class="gallery-item" onclick="openLightbox('assets/img/gallery/<?= htmlspecialchars(rawurlencode($img)) ?>')">
-          <img src="assets/img/gallery/<?= htmlspecialchars($img) ?>" alt="Blue Therapy" loading="lazy">
+          <img src="assets/img/gallery/<?= htmlspecialchars($img) ?>" alt="<?= e(datoNegocio('nombre')) ?>" loading="lazy">
           <div class="overlay">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <circle cx="11" cy="11" r="8"/>
@@ -767,15 +763,26 @@ footer { background: var(--dark); color: rgba(255,255,255,0.7); padding: 60px 40
   <div class="footer-grid">
     <div class="footer-brand">
       <div class="nav-logo" style="margin-bottom:16px">
+        <?php if ($logo = imagenLogoNegocio(56)): ?>
+          <span style="display:inline-block;background:#fff;border-radius:12px;padding:8px 12px"><?= $logo ?></span>
+        <?php else: [$marca1, $marca2] = partesNombreNegocio(); ?>
         <div class="nav-logo-circle">
           <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5S13.38 11.5 12 11.5z"/></svg>
         </div>
         <div class="nav-logo-text">
-          <span>Blue</span>
-          <span>THERAPY</span>
+          <span><?= e($marca1) ?></span>
+          <span><?= e(mb_strtoupper($marca2)) ?></span>
         </div>
+        <?php endif; ?>
       </div>
-      <p>Centro especializado en tratamientos estéticos y bienestar. Tu transformación empieza aquí.</p>
+      <p><?= e(datoNegocio('lema')) ?></p>
+      <?php if ($redes = redesDelNegocio()): ?>
+        <p class="footer-redes">
+          <?php foreach ($redes as $red => $enlace): ?>
+            <a href="<?= e($enlace) ?>" target="_blank" rel="noopener"><?= e($red) ?></a>
+          <?php endforeach; ?>
+        </p>
+      <?php endif; ?>
     </div>
     <div class="footer-col">
       <h4>Enlaces Rápidos</h4>
@@ -805,7 +812,7 @@ footer { background: var(--dark); color: rgba(255,255,255,0.7); padding: 60px 40
     </div>
   </div>
   <div class="footer-bottom">
-    <span>© <?= date('Y') ?> Blue Therapy. Todos los derechos reservados.</span>
+    <span>© <?= date('Y') ?> <?= e(datoNegocio('nombre')) ?>. Todos los derechos reservados.</span>
     <a href="/Blue/login.php" class="footer-admin-link">Panel administrativo</a>
   </div>
 </footer>

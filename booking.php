@@ -68,7 +68,8 @@ $correoActivo = correoActivo();
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Reservar cita — Blue Therapy</title>
+  <title>Reservar cita — <?= e(datoNegocio('nombre')) ?></title>
+  <?= enlaceIconoNegocio() ?>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -80,13 +81,15 @@ $correoActivo = correoActivo();
 <!-- ── Navbar ── -->
 <nav style="position:fixed;top:0;left:0;right:0;z-index:100;background:rgba(255,255,255,.95);backdrop-filter:blur(12px);border-bottom:1px solid rgba(0,0,0,.06);display:flex;align-items:center;justify-content:space-between;padding:0 32px;height:68px;font-family:'DM Sans',sans-serif">
   <a href="/Blue/" style="display:flex;align-items:center;gap:10px;text-decoration:none">
+    <?php if ($logo = imagenLogoNegocio(44)): echo $logo; else: [$marca1, $marca2] = partesNombreNegocio(); ?>
     <div style="width:38px;height:38px;border-radius:50%;background:#1a1a1a;display:flex;align-items:center;justify-content:center">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="#5bc4b8"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5S13.38 11.5 12 11.5z"/></svg>
     </div>
     <div style="line-height:1.1">
-      <div style="font-family:'Playfair Display',serif;font-style:italic;font-size:17px;color:#5bc4b8">Blue</div>
-      <div style="font-size:8px;letter-spacing:3px;text-transform:uppercase;color:#1a1a1a">THERAPY</div>
+      <div style="font-family:'Playfair Display',serif;font-style:italic;font-size:17px;color:#5bc4b8"><?= e($marca1) ?></div>
+      <div style="font-size:8px;letter-spacing:3px;text-transform:uppercase;color:#1a1a1a"><?= e($marca2) ?></div>
     </div>
+    <?php endif; ?>
   </a>
   <a href="/Blue/" style="font-size:13px;font-weight:500;color:#777;display:flex;align-items:center;gap:6px">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
@@ -399,7 +402,7 @@ $correoActivo = correoActivo();
 
       <p class="pago-legal">
         Te llevaremos al checkout seguro de <strong>Wompi</strong>. Aceptamos tarjetas débito y crédito, PSE, Nequi y Bancolombia.
-        Blue Therapy no almacena los datos de tu medio de pago.
+        <?= e(datoNegocio('nombre')) ?> no almacena los datos de tu medio de pago.
       </p>
     </div>
     <?php endif; ?>
@@ -422,7 +425,7 @@ $correoActivo = correoActivo();
         <span class="confirm-notice-icon"><?= iconoSvg('mensaje', 22) ?></span>
         <div>
           <strong style="display:block;margin-bottom:4px;color:#92580a">Tu cita está pendiente de confirmación</strong>
-          El equipo de Blue Therapy revisará tu solicitud y se pondrá en contacto contigo por WhatsApp al número que indicaste para confirmar la cita, coordinar el anticipo si aplica y cualquier detalle adicional.
+          El equipo de <?= e(datoNegocio('nombre')) ?> revisará tu solicitud y se pondrá en contacto contigo por WhatsApp al número que indicaste para confirmar la cita, coordinar el anticipo si aplica y cualquier detalle adicional.
         </div>
       </div>
       <div class="pago-acciones">

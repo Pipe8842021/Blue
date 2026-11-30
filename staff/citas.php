@@ -4,6 +4,7 @@ require_once __DIR__ . '/../includes/session.php';
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/h-agenda.php';
 require_once __DIR__ . '/../includes/h-pagos.php';
+require_once __DIR__ . '/../includes/h-graficas.php';   // paginacionCorta()
 
 requireLogin('/Blue/login.php');
 $db   = getDB();
@@ -59,10 +60,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // ── Filtros y listado ─────────────────────────────────────
+// La vista separa lo que viene (lo más cercano primero) de lo que ya pasó.
+$vistas  = ['proximas' => 'Próximas', 'historial' => 'Historial', 'todas' => 'Todas'];
+$vista   = is_string($_GET['vista'] ?? null) && isset($vistas[$_GET['vista']]) ? $_GET['vista'] : 'proximas';
 $fStatus = $_GET['status'] ?? '';
+if (!in_array($fStatus, ['pending','confirmed','completed','cancelled'], true)) $fStatus = '';
 $where = ['a.staff_id = ?']; $args = [$myId];
-if (in_array($fStatus, ['pending','confirmed','completed','cancelled'], true)) { $where[] = 'a.status = ?'; $args[] = $fStatus; }
+if ($fStatus !== '') { $where[] = 'a.status = ?'; $args[] = $fStatus; }
+// Una cita pasada que nadie cerró sigue en «Próximas»: falta atenderla (ingreso e insumos).
+if ($vista === 'proximas')  { $where[] = "(a.date >= ? OR a.status IN ('pending','confirmed'))"; $args[] = date('Y-m-d'); }
+if ($vista === 'historial') { $where[] = "(a.date < ? AND a.status NOT IN ('pending','confirmed'))"; $args[] = date('Y-m-d'); }
 $whereSql = 'WHERE ' . implode(' AND ', $where);
+$sentido  = $vista === 'proximas' ? 'ASC' : 'DESC';
+
+const CITAS_POR_PAGINA = 12;
+$conteo = $db->prepare("SELECT COUNT(*) FROM appointments a $whereSql");
+$conteo->execute($args);
+$totalCitas   = (int)$conteo->fetchColumn();
+$totalPaginas = max(1, (int)ceil($totalCitas / CITAS_POR_PAGINA));
+$pagina       = min($totalPaginas, max(1, (int)($_GET['page'] ?? 1)));
+$salto        = ($pagina - 1) * CITAS_POR_PAGINA;
+$urlLista     = fn(array $cambios) => '/Blue/staff/citas.php?' . http_build_query(array_filter(
+    $cambios + ['vista' => $vista, 'status' => $fStatus, 'page' => $pagina]));
 
 $rows = $db->prepare("
     SELECT a.id, a.date, a.time_start, a.time_end, a.status, a.notes, a.client_id, a.staff_id, a.other_service,
@@ -76,7 +95,8 @@ $rows = $db->prepare("
     LEFT JOIN services sv ON sv.id = aps.service_id
     $whereSql
     GROUP BY a.id
-    ORDER BY a.date DESC, a.time_start DESC");
+    ORDER BY a.date $sentido, a.time_start $sentido
+    LIMIT " . CITAS_POR_PAGINA . " OFFSET $salto");
 $rows->execute($args);
 $citas = $rows->fetchAll();
 
@@ -85,7 +105,7 @@ $pagadoPorCita = pagosPorCita($db, array_column($citas, 'id'));
 
 $clientes  = obtenerClientes($db);
 $servicios = obtenerServiciosActivos($db);
-$returnQs  = http_build_query(array_filter(['status' => $fStatus]));
+$returnQs  = http_build_query(array_filter(['vista' => $vista, 'status' => $fStatus, 'page' => $pagina]));
 
 $pageTitle  = 'Mis citas';
 $activePage = 'citas';
@@ -94,23 +114,29 @@ require_once __DIR__ . '/_layout.php';
 ?>
 
 <div class="page-head">
-  <div><h2>Mis citas</h2><p><?= count($citas) ?> cita(s)<?= $fStatus ? ' · ' . e($fStatus) : '' ?></p></div>
+  <div><h2>Mis citas</h2><p><?= $totalCitas ?> <?= $totalCitas === 1 ? 'cita' : 'citas' ?> en esta vista</p></div>
 </div>
 
 <form method="GET" class="filters-bar">
-  <select name="status" class="filter-select" onchange="this.form.submit()">
+  <nav class="segmentos" aria-label="Qué citas ver">
+    <?php foreach ($vistas as $clave => $nombre): ?>
+      <a href="<?= e($urlLista(['vista' => $clave, 'page' => 1])) ?>" class="<?= $vista === $clave ? 'activo' : '' ?>" <?= $vista === $clave ? 'aria-current="true"' : '' ?>><?= e($nombre) ?></a>
+    <?php endforeach; ?>
+  </nav>
+  <input type="hidden" name="vista" value="<?= e($vista) ?>">
+  <select name="status" class="filter-select" onchange="this.form.submit()" aria-label="Estado">
     <option value="">Todos los estados</option>
     <option value="pending"   <?= $fStatus==='pending'?'selected':'' ?>>Pendientes</option>
     <option value="confirmed" <?= $fStatus==='confirmed'?'selected':'' ?>>Confirmadas</option>
     <option value="completed" <?= $fStatus==='completed'?'selected':'' ?>>Atendidas</option>
     <option value="cancelled" <?= $fStatus==='cancelled'?'selected':'' ?>>Canceladas</option>
   </select>
-  <?php if ($fStatus): ?><a href="/Blue/staff/citas.php" class="btn btn-sm btn-ghost">Limpiar</a><?php endif; ?>
+  <?php if ($fStatus): ?><a href="<?= e($urlLista(['status' => '', 'page' => 1])) ?>" class="btn btn-sm btn-ghost">Limpiar</a><?php endif; ?>
 </form>
 
 <div class="card"><div class="card-body--flush">
   <?php if (empty($citas)): ?>
-    <div class="empty-state"><div class="empty-state-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div><div class="empty-state-title">Sin citas</div><div class="empty-state-desc">Crea una cita con el botón «Nueva cita».</div></div>
+    <div class="empty-state"><div class="empty-state-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div><div class="empty-state-title"><?= $vista === 'proximas' ? 'No tienes citas por venir' : 'Sin citas en esta vista' ?></div><div class="empty-state-desc">Cambia la vista o el estado, o crea una cita con el botón «Nueva cita».</div></div>
   <?php else:
     $icoCheck  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
     $icoDone   = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>';
@@ -134,7 +160,7 @@ require_once __DIR__ . '/_layout.php';
           <td><div class="client-cell"><div class="client-avatar"><?= mb_substr($a['client_name'],0,1) ?></div>
             <div><div class="client-name"><?= e($a['client_name']) ?></div><div class="client-phone"><?= e($a['client_phone']) ?></div></div></div></td>
           <td style="max-width:200px"><?= e($a['services'] ?? '—') ?></td>
-          <td><div><?= date('d M Y', strtotime($a['date'])) ?></div><div style="color:var(--muted);font-size:12px"><?= date('g:i A', strtotime($a['time_start'])) ?></div></td>
+          <td><div><?= e(fechaCorta($a['date'])) ?><?php if ($a['date'] < date('Y-m-d') && in_array($a['status'], ['pending', 'confirmed'], true)): ?> <span class="badge badge-pending">Sin cerrar</span><?php endif; ?></div><div style="color:var(--muted);font-size:12px"><?= date('g:i A', strtotime($a['time_start'])) ?></div></td>
           <td style="font-weight:600">
             <?= $a['other_service'] !== null ? 'Por cotizar' : formatPrice((float)$a['total_price']) ?>
             <?php $insignia = $a['status'] === 'cancelled' ? '' : insigniaPagoCita((float)$a['total_price'], (float)($pagadoPorCita[$a['id']] ?? 0)); // una cita cancelada no tiene saldo por cobrar ?>
@@ -168,6 +194,8 @@ require_once __DIR__ . '/_layout.php';
     </table></div>
   <?php endif; ?>
 </div></div>
+
+<?= paginacionCorta($pagina, $totalPaginas, fn(int $p) => $urlLista(['page' => $p])) ?>
 
 <script src="/Blue/assets/js/row-menu.js"></script>
 

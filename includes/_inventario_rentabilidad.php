@@ -4,9 +4,19 @@
  * realizados en el periodo.
  * Espera: $db, $desde, $hasta.
  */
+require_once __DIR__ . '/h-graficas.php';
+require_once __DIR__ . '/h-negocio.php';
+
 $filas   = rentabilidadPorServicio($db, $desde, $hasta);
 $resumen = resumenRentabilidad($db, $desde, $hasta);
+$maximoBarras = 8;
 ?>
+
+<div class="solo-impresion">
+  <div><?= imagenLogoNegocio(48) ?: '<strong style="font-size:20px">' . e(datoNegocio('nombre')) . '</strong>' ?></div>
+  <div style="text-align:right"><strong>Informe de rentabilidad por servicio</strong><br>
+    Del <?= e(fechaCorta($desde)) ?> al <?= e(fechaCorta($hasta)) ?></div>
+</div>
 
 <form method="GET" class="filters-bar">
   <input type="hidden" name="tab" value="rentabilidad">
@@ -15,6 +25,7 @@ $resumen = resumenRentabilidad($db, $desde, $hasta);
     <span>al</span>
     <input type="date" name="date_to" class="filter-input" value="<?= e($hasta) ?>" onchange="this.form.submit()" aria-label="Hasta">
   </div>
+  <button type="button" class="btn no-imprimir" onclick="window.print()">Imprimir informe</button>
 </form>
 
 <div class="summary-grid">
@@ -42,6 +53,23 @@ $resumen = resumenRentabilidad($db, $desde, $hasta);
   <div class="flash flash-info">
     Hay insumos gastados que no tenían precio: el margen sale más alto de lo real. Registra sus compras.
   </div>
+<?php endif; ?>
+
+<?php if ($filas): ?>
+  <section class="card" style="margin-bottom:16px">
+    <div class="card-header">
+      <span class="card-title">Dónde está el margen</span>
+      <?php if (count($filas) > $maximoBarras): ?><span class="card-sub">Los <?= $maximoBarras ?> que más dejan</span><?php endif; ?>
+    </div>
+    <div class="card-body">
+      <ul class="graf-leyenda"><li><i></i>Margen</li><li><i class="serie-2"></i>Insumos gastados</li></ul>
+      <?= barrasIngresoDividido(array_map(fn($f) => [
+          'nombre'  => $f['service_name'], 'ingresos' => $f['ingresos'], 'costo' => $f['costo'],
+          'texto'   => dinero($f['margen']),
+          'detalle' => $f['veces'] . ($f['veces'] === 1 ? ' vez' : ' veces') . ' · insumos ' . formatPrice($f['costo']),
+      ], array_slice($filas, 0, $maximoBarras))) ?>
+    </div>
+  </section>
 <?php endif; ?>
 
 <div class="card">

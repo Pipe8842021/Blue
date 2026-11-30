@@ -3,6 +3,8 @@ require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/session.php';
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/h-rentabilidad.php';
+require_once __DIR__ . '/../includes/h-graficas.php';
+require_once __DIR__ . '/../includes/h-negocio.php';
 
 // Cabeceras de seguridad — panel con datos financieros sensibles.
 header('X-Frame-Options: DENY');
@@ -59,8 +61,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // ── Filtros por rango de fechas ───────────────────────────
-$fFrom = preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['date_from'] ?? '') ? $_GET['date_from'] : date('Y-m-01');
-$fTo   = preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['date_to']   ?? '') ? $_GET['date_to']   : date('Y-m-d');
+$fFrom = leerFecha($_GET['date_from'] ?? '', date('Y-m-01'));   // descarta fechas imposibles
+$fTo   = leerFecha($_GET['date_to']   ?? '', date('Y-m-d'));
 if ($fTo < $fFrom) $fTo = $fFrom;
 $fType = in_array($_GET['type'] ?? '', ['income','expense'], true) ? $_GET['type'] : '';
 
@@ -86,15 +88,35 @@ $stmt = $db->prepare("
 $stmt->execute($args);
 $movements = $stmt->fetchAll();
 
-// Datos gráfico — últimos 6 meses completos
-$chartRows = $db->query("
-    SELECT DATE_FORMAT(date,'%Y-%m') AS ym,
-           COALESCE(SUM(CASE WHEN type='income'  THEN amount END),0) AS income,
-           COALESCE(SUM(CASE WHEN type='expense' THEN amount END),0) AS expense
-    FROM finances
-    WHERE date >= DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 5 MONTH),'%Y-%m-01')
-    GROUP BY ym ORDER BY ym
-")->fetchAll();
+// ── Datos del informe ─────────────────────────────────────
+$serie = serieMensualFinanzas($db);
+
+// El periodo anterior comparable, para saber si se va mejor o peor.
+$sum->execute(periodoAnterior($fFrom, $fTo));
+$anterior = $sum->fetch();
+
+// Reparto por categoría, de mayor a menor.
+$porCategoria = ['income' => [], 'expense' => []];
+$cat = $db->prepare('SELECT type, category, SUM(amount) AS total, COUNT(*) AS n
+                       FROM finances WHERE date BETWEEN ? AND ? GROUP BY type, category ORDER BY total DESC');
+$cat->execute([$fFrom, $fTo]);
+foreach ($cat->fetchAll() as $f) $porCategoria[$f['type']][] = $f;
+
+/** Filas para barrasHorizontales(): cada categoría con su parte del total. */
+function filasDeCategorias(array $filas, float $total, int $serie): array {
+    return array_map(fn($f) => [
+        'nombre'  => $f['category'], 'valor' => (float)$f['total'], 'texto' => formatPrice((float)$f['total']),
+        'detalle' => ($total > 0 ? round((float)$f['total'] / $total * 100) : 0) . ' %', 'serie' => $serie,
+    ], $filas);
+}
+
+// Periodos de un toque.
+$periodos = [
+    'Este mes'        => [date('Y-m-01'), date('Y-m-d')],
+    'Mes pasado'      => [date('Y-m-01', strtotime('first day of last month')), date('Y-m-t', strtotime('first day of last month'))],
+    'Últimos 90 días' => [date('Y-m-d', strtotime('-89 days')), date('Y-m-d')],
+    'Este año'        => [date('Y-01-01'), date('Y-m-d')],
+];
 
 // ── Exportar CSV ──────────────────────────────────────────
 if (($_GET['export'] ?? '') === 'csv') {
@@ -135,32 +157,76 @@ $extraCss   = ['/Blue/assets/css/m-finanzas.css',
 require_once __DIR__ . '/../includes/admin_layout.php';
 ?>
 
+<!-- Encabezado del informe impreso -->
+<div class="solo-impresion">
+  <div><?= imagenLogoNegocio(48) ?: '<strong style="font-size:20px">' . e(datoNegocio('nombre')) . '</strong>' ?></div>
+  <div style="text-align:right">
+    <strong>Informe financiero</strong><br>
+    Del <?= e(fechaCorta($fFrom)) ?> al <?= e(fechaCorta($fTo)) ?> · generado el <?= e(fechaCorta(date('Y-m-d'))) ?>
+  </div>
+</div>
+
 <div class="page-head">
   <div>
     <h2>Finanzas</h2>
-    <p>Del <?= e(date('d/m/Y', strtotime($fFrom))) ?> al <?= e(date('d/m/Y', strtotime($fTo))) ?></p>
+    <p>Del <?= e(fechaCorta($fFrom)) ?> al <?= e(fechaCorta($fTo)) ?></p>
   </div>
-  <button class="btn btn-primary" onclick="newMovement()">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-    Nuevo movimiento
-  </button>
+  <div class="page-head-acciones">
+    <button type="button" class="btn" onclick="window.print()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+      Imprimir informe
+    </button>
+    <button class="btn btn-primary" onclick="newMovement()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      Nuevo movimiento
+    </button>
+  </div>
 </div>
+
+<!-- Periodo: manda sobre todo lo que sigue -->
+<form method="GET" class="filters-bar">
+  <nav class="segmentos" aria-label="Periodos">
+    <?php foreach ($periodos as $nombre => [$desde, $hasta]): $activo = $fFrom === $desde && $fTo === $hasta; ?>
+      <a href="?date_from=<?= $desde ?>&amp;date_to=<?= $hasta ?>&amp;type=<?= e($fType) ?>" class="<?= $activo ? 'activo' : '' ?>" <?= $activo ? 'aria-current="true"' : '' ?>><?= e($nombre) ?></a>
+    <?php endforeach; ?>
+  </nav>
+  <div class="fin-date-range">
+    <input type="date" name="date_from" class="filter-input" value="<?= e($fFrom) ?>" onchange="this.form.submit()" aria-label="Desde">
+    <span class="filter-sep">al</span>
+    <input type="date" name="date_to" class="filter-input" value="<?= e($fTo) ?>" onchange="this.form.submit()" aria-label="Hasta">
+  </div>
+  <input type="hidden" name="type" value="<?= e($fType) ?>">
+</form>
 
 <!-- Resumen del periodo -->
 <div class="summary-grid">
   <div class="summary-card income">
     <div class="label">Ingresos del periodo</div>
     <div class="value"><?= formatPrice((float)$totals['income']) ?></div>
+    <div class="fin-variacion"><?= e(textoVariacion((float)$totals['income'], (float)$anterior['income'], 'el periodo anterior')) ?></div>
   </div>
   <div class="summary-card expense">
     <div class="label">Egresos del periodo</div>
     <div class="value"><?= formatPrice((float)$totals['expense']) ?></div>
+    <div class="fin-variacion"><?= e(textoVariacion((float)$totals['expense'], (float)$anterior['expense'], 'el periodo anterior')) ?></div>
   </div>
   <div class="summary-card balance">
     <div class="label">Balance</div>
-    <div class="value" style="<?= $balance < 0 ? 'color:var(--cancelled)' : '' ?>"><?= formatPrice($balance) ?></div>
+    <div class="value <?= $balance < 0 ? 'inv-negativo' : '' ?>"><?= e(dinero($balance)) ?></div>
+    <div class="fin-variacion"><?= $balance < 0 ? 'Salió más de lo que entró' : 'Entró más de lo que salió' ?></div>
   </div>
 </div>
+
+<div class="tablero tablero--principal">
+<section class="card">
+  <div class="card-header"><span class="card-title">Ingresos y egresos, últimos 6 meses</span></div>
+  <div class="card-body">
+    <ul class="graf-leyenda"><li><i></i>Ingresos</li><li><i class="serie-2"></i>Egresos</li></ul>
+    <div class="graf"><canvas id="grafFinanzas" role="img" aria-label="Ingresos y egresos por mes de los últimos seis meses"></canvas></div>
+    <?= tablaDeGrafica(['Mes', 'Ingresos', 'Egresos'], array_map(
+        fn($m, $i, $g) => [$m, formatPrice($i), formatPrice($g)], $serie['etiquetas'], $serie['ingresos'], $serie['egresos'])) ?>
+  </div>
+</section>
 
 <?php if ($margen !== null): ?>
 <!-- Margen real: lo que dejan los servicios después de sus insumos -->
@@ -181,41 +247,24 @@ require_once __DIR__ . '/../includes/admin_layout.php';
   </div>
 </div>
 <?php endif; ?>
-
-<!-- Gráfico ingresos vs egresos -->
-<?php if (!empty($chartRows)): ?>
-<?php
-$mesAbrev = ['01'=>'Ene','02'=>'Feb','03'=>'Mar','04'=>'Abr','05'=>'May','06'=>'Jun',
-             '07'=>'Jul','08'=>'Ago','09'=>'Sep','10'=>'Oct','11'=>'Nov','12'=>'Dic'];
-$chartLabels  = implode(',', array_map(
-    fn($r) => '"' . ($mesAbrev[substr($r['ym'],5,2)] ?? '') . ' ' . substr($r['ym'],0,4) . '"',
-    $chartRows
-));
-$chartIncome  = implode(',', array_map(fn($r) => (float)$r['income'],  $chartRows));
-$chartExpense = implode(',', array_map(fn($r) => (float)$r['expense'], $chartRows));
-?>
-<div class="card card-chart">
-  <div class="card-header">
-    <span>Ingresos vs. Egresos — últimos 6 meses</span>
-    <div class="chart-legend">
-      <span><span class="chart-legend-dot" style="background:rgba(16,185,129,.8)"></span>Ingresos</span>
-      <span><span class="chart-legend-dot" style="background:rgba(239,68,68,.75)"></span>Egresos</span>
-    </div>
-  </div>
-  <div class="card-body">
-    <div class="fin-chart-wrap"><canvas id="finChart"></canvas></div>
-  </div>
 </div>
-<?php endif; ?>
 
-<!-- Filtros -->
+<div class="tablero tablero--dos">
+  <section class="card">
+    <div class="card-header"><span class="card-title">De dónde entra el dinero</span></div>
+    <div class="card-body"><?= barrasHorizontales(filasDeCategorias($porCategoria['income'], (float)$totals['income'], 1), 'Sin ingresos en este periodo.') ?></div>
+  </section>
+  <section class="card">
+    <div class="card-header"><span class="card-title">En qué se va</span></div>
+    <div class="card-body"><?= barrasHorizontales(filasDeCategorias($porCategoria['expense'], (float)$totals['expense'], 2), 'Sin egresos en este periodo.') ?></div>
+  </section>
+</div>
+
+<!-- Movimientos -->
 <form method="GET" class="filters-bar">
-  <div class="fin-date-range">
-    <input type="date" name="date_from" class="filter-input" value="<?= e($fFrom) ?>" onchange="this.form.submit()">
-    <span class="filter-sep">al</span>
-    <input type="date" name="date_to" class="filter-input" value="<?= e($fTo) ?>" onchange="this.form.submit()">
-  </div>
-  <select name="type" class="filter-select" onchange="this.form.submit()">
+  <input type="hidden" name="date_from" value="<?= e($fFrom) ?>">
+  <input type="hidden" name="date_to" value="<?= e($fTo) ?>">
+  <select name="type" class="filter-select" onchange="this.form.submit()" aria-label="Tipo de movimiento">
     <option value="">Todos los movimientos</option>
     <option value="income"  <?= $fType==='income'  ?'selected':'' ?>>Solo ingresos</option>
     <option value="expense" <?= $fType==='expense' ?'selected':'' ?>>Solo egresos</option>
@@ -246,7 +295,7 @@ $chartExpense = implode(',', array_map(fn($r) => (float)$r['expense'], $chartRow
           <tbody>
           <?php foreach ($movements as $m): ?>
             <tr>
-              <td><?= date('d M Y', strtotime($m['date'])) ?></td>
+              <td><?= e(fechaCorta($m['date'])) ?></td>
               <td><span class="pill"><?= e($m['category']) ?></span></td>
               <td style="color:var(--muted);max-width:240px">
                 <?= e($m['description'] ?? '—') ?>
@@ -268,7 +317,7 @@ $chartExpense = implode(',', array_map(fn($r) => (float)$r['expense'], $chartRow
               </td>
               <td>
                 <div class="action-btns">
-                  <button class="btn-action" onclick='editMovement(<?= json_encode($m, JSON_HEX_APOS|JSON_HEX_QUOT) ?>)'>Editar</button>
+                  <button class="btn-action" onclick="editMovement(<?= e(json_encode($m)) ?>)">Editar</button>
                   <form method="POST" style="display:inline">
                     <input type="hidden" name="action" value="delete">
                     <input type="hidden" name="id" value="<?= $m['id'] ?>">
@@ -374,55 +423,10 @@ document.querySelectorAll('.modal-overlay').forEach(o => {
   o.addEventListener('click', e => { if (e.target === o) o.classList.remove('open'); });
 });
 
-// ── Gráfico Chart.js ─────────────────────────────────────
-(function () {
-  const canvas = document.getElementById('finChart');
-  if (!canvas) return;
-
-  new Chart(canvas.getContext('2d'), {
-    type: 'bar',
-    data: {
-      labels:   [<?= $chartLabels  ?? '' ?>],
-      datasets: [
-        {
-          label:           'Ingresos',
-          data:            [<?= $chartIncome  ?? '' ?>],
-          backgroundColor: 'rgba(16,185,129,.75)',
-          borderRadius:    6,
-          borderSkipped:   false,
-        },
-        {
-          label:           'Egresos',
-          data:            [<?= $chartExpense ?? '' ?>],
-          backgroundColor: 'rgba(239,68,68,.65)',
-          borderRadius:    6,
-          borderSkipped:   false,
-        },
-      ],
-    },
-    options: {
-      responsive:         true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          callbacks: {
-            label: ctx => ' ' + ctx.dataset.label + ': $' + parseInt(ctx.raw).toLocaleString('es-CO'),
-          },
-        },
-      },
-      scales: {
-        x: { grid: { display: false }, border: { display: false } },
-        y: {
-          beginAtZero: true,
-          border:  { display: false },
-          grid:    { color: 'rgba(0,0,0,.05)' },
-          ticks:   { callback: v => '$' + (v >= 1000 ? (v/1000).toFixed(0) + 'k' : v) },
-        },
-      },
-    },
-  });
-}());
+</script>
+<script src="/Blue/assets/js/graficas.js?v=<?= @filemtime(__DIR__ . '/../assets/js/graficas.js') ?>"></script>
+<script>
+window.BlueGraficas?.finanzas('grafFinanzas', <?= jsonParaScript($serie) ?>);
 </script>
 
 <?php require_once __DIR__ . '/../includes/admin_footer.php'; ?>

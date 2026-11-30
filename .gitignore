@@ -8,6 +8,9 @@ assets/img/gallery/*
 assets/img/servicios/*
 !assets/img/servicios/.gitkeep
 !assets/img/servicios/.htaccess
+assets/img/marca/*
+!assets/img/marca/.gitkeep
+!assets/img/marca/.htaccess
 
 # Archivos del sistema / editor
 .claude/

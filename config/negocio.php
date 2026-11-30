@@ -20,6 +20,25 @@ return [
     'direccion' => 'Calle Principal #123, Centro Comercial Blue',
     'horario'   => 'Lun – Sáb · 8:00 am – 7:00 pm',
 
+    // ── Redes (enlace completo; vacío = no se muestra) ────────
+    'instagram' => '',
+    'facebook'  => '',
+    'tiktok'    => '',
+
+    // ── Marca y portada ──────────────────────────────────────
+    // Todo esto se edita desde el panel (Configuración); aquí solo quedan
+    // los valores de fábrica. `logo` es el archivo subido (vacío = por defecto).
+    'logo'               => '',
+    'hero_etiqueta'      => 'Tu momento de bienestar te espera',
+    'hero_titulo'        => 'Reserva tu momento de',
+    'hero_destacado'     => 'bienestar',
+    'hero_texto'         => 'Descubre una experiencia única de relajación y belleza. Tratamientos personalizados con la más alta tecnología para realzar tu belleza natural.',
+    'lema'               => 'Centro especializado en tratamientos estéticos y bienestar. Tu transformación empieza aquí.',
+    'cifra_clientes'     => '2,500+',
+    'cifra_calificacion' => '4.9',
+    'cifra_experiencia'  => '15+',
+    'cifra_tratamientos' => '5,000+',
+
     // ── Política de cancelación ──────────────────────────────
     // El cliente puede cancelar desde su enlace hasta estas horas antes de la
     // cita. Cancelar a tiempo deja el abono "por devolver"; después, solo el

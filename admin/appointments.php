@@ -4,6 +4,7 @@ require_once __DIR__ . '/../includes/session.php';
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/h-agenda.php';
 require_once __DIR__ . '/../includes/h-pagos.php';
+require_once __DIR__ . '/../includes/h-graficas.php';   // paginacionCorta()
 
 requireRole('admin', '/Blue/login.php');
 $db = getDB();
@@ -215,7 +216,7 @@ function buildUrl(array $overrides): string {
                 </td>
                 <td style="max-width:200px"><?= e($a['services'] ?? '—') ?></td>
                 <td>
-                  <div><?= date('d M Y', strtotime($a['date'])) ?></div>
+                  <div><?= e(fechaCorta($a['date'])) ?></div>
                   <div style="color:var(--muted);font-size:12px"><?= date('g:i A', strtotime($a['time_start'])) ?></div>
                 </td>
                 <td><?= etiquetaProfesional($a['staff_name'], colorDeProfesional($colores, $a['staff_id'] ? (int)$a['staff_id'] : null)) ?></td>
@@ -231,7 +232,7 @@ function buildUrl(array $overrides): string {
                   <?php
                     $detData = [
                         "id"=>(int)$a["id"], "client"=>$a["client_name"], "phone"=>$a["client_phone"], "email"=>$a["client_email"],
-                        "services"=>$a["services"], "date"=>date("d M Y",strtotime($a["date"])),
+                        "services"=>$a["services"], "date"=>fechaCorta($a["date"]),
                         "time"=>date("g:i A",strtotime($a["time_start"]))." – ".date("g:i A",strtotime($a["time_end"])),
                         "staff"=>$a["staff_name"], "staff_color"=>colorDeProfesional($colores, $a["staff_id"] ? (int)$a["staff_id"] : null),
                         "notes"=>$a["notes"], "total"=>formatPrice((float)$a["total_price"]),
@@ -299,15 +300,7 @@ function buildUrl(array $overrides): string {
 </div>
 
 <!-- Paginación -->
-<?php if ($totalPages > 1): ?>
-  <div class="pagination">
-    <a class="<?= $page <= 1 ? 'disabled' : '' ?>" href="<?= e(buildUrl(['page' => $page - 1])) ?>">‹</a>
-    <?php for ($p = 1; $p <= $totalPages; $p++): ?>
-      <a class="<?= $p === $page ? 'current' : '' ?>" href="<?= e(buildUrl(['page' => $p])) ?>"><?= $p ?></a>
-    <?php endfor; ?>
-    <a class="<?= $page >= $totalPages ? 'disabled' : '' ?>" href="<?= e(buildUrl(['page' => $page + 1])) ?>">›</a>
-  </div>
-<?php endif; ?>
+<?= paginacionCorta($page, $totalPages, fn(int $p) => buildUrl(['page' => $p])) ?>
 
 <!-- Modal: confirmar + asignar -->
 <div class="modal-overlay" id="confirmModal">
@@ -396,7 +389,7 @@ function openDetail(d){
     (d.notes ? `<div style="margin-top:14px"><div style="color:#9ca3af;font-size:12px;margin-bottom:4px">Notas</div><div style="font-size:13px">${escHtml(d.notes)}</div></div>` : '');
 
   // Recordatorio por WhatsApp (mensaje prellenado)
-  const msg = `Hola ${d.client}, te recordamos tu cita en *Blue Therapy*:\n`
+  const msg = `Hola ${d.client}, te recordamos tu cita en *${<?= jsonParaScript([datoNegocio('nombre')]) ?>[0]}*:\n`
             + `Fecha: ${d.date}\nHora: ${d.time}\nServicio: ${d.services || ''}\n\n¡Te esperamos!`;
   const wa = document.getElementById('detailWhats');
   const tel = telWhatsapp(d.phone);

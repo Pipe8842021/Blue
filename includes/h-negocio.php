@@ -1,14 +1,76 @@
 <?php
 /**
- * h-negocio.php — Datos y políticas del negocio (config/negocio.php).
- * Se usan en el sitio público, el wizard, la vista de la cita y los correos.
+ * h-negocio.php — Datos, marca y políticas del negocio.
+ * Se usan en el sitio público, el wizard, la vista de la cita, los correos y el panel.
+ *
+ * Los valores de fábrica están en config/negocio.php; lo que se cambie en
+ * Configuración (tabla `settings`, h-ajustes.php) manda sobre ellos.
  */
 
+require_once __DIR__ . '/../config/db.php';
+
 /** Toda la configuración del negocio, leída una sola vez por petición. */
-function configNegocio(): array {
+function configNegocio(bool $recargar = false): array {
     static $datos = null;
-    $datos ??= require __DIR__ . '/../config/negocio.php';
+    if ($datos === null || $recargar) {
+        $datos = array_merge(require __DIR__ . '/../config/negocio.php', ajustesGuardados());
+    }
     return $datos;
+}
+
+/** Lo guardado desde el panel. Sin base o sin migración, el sitio sigue con los de fábrica. */
+function ajustesGuardados(): array {
+    try {
+        return getDB()->query('SELECT clave, valor FROM settings')->fetchAll(PDO::FETCH_KEY_PAIR);
+    } catch (Throwable $e) {
+        return [];
+    }
+}
+
+// ── Marca ─────────────────────────────────────────────────
+
+/** Carpeta física del logo subido. */
+function carpetaMarca(): string {
+    $dir = __DIR__ . '/../assets/img/marca';
+    if (!is_dir($dir)) @mkdir($dir, 0755, true);
+    return $dir;
+}
+
+/** URL del logo subido; null = se dibuja la marca por defecto. */
+function urlLogoNegocio(): ?string {
+    $archivo = basename(datoNegocio('logo'));
+    if ($archivo === '' || !is_file(carpetaMarca() . '/' . $archivo)) return null;
+    return '/Blue/assets/img/marca/' . rawurlencode($archivo);
+}
+
+/** Nombre en dos partes para el logotipo de texto: ['Blue', 'Therapy']. */
+function partesNombreNegocio(): array {
+    $partes = explode(' ', trim(datoNegocio('nombre')), 2);
+    return [$partes[0], $partes[1] ?? ''];
+}
+
+/** <img> del logo subido, o '' si no hay (entonces cada página dibuja su marca por defecto). */
+function imagenLogoNegocio(int $alto, string $clase = ''): string {
+    $url = urlLogoNegocio();
+    if ($url === null) return '';
+    return '<img class="marca-logo' . ($clase !== '' ? ' ' . htmlspecialchars($clase, ENT_QUOTES) : '') . '" src="'
+         . htmlspecialchars($url, ENT_QUOTES) . '" alt="' . htmlspecialchars(datoNegocio('nombre'), ENT_QUOTES)
+         . '" style="display:block;height:' . $alto . 'px;width:auto;max-width:190px;object-fit:contain">';
+}
+
+/** <link rel="icon"> con el logo subido (vacío si no hay). */
+function enlaceIconoNegocio(): string {
+    $url = urlLogoNegocio();
+    return $url === null ? '' : '<link rel="icon" href="' . htmlspecialchars($url, ENT_QUOTES) . '">';
+}
+
+/** Redes configuradas: ['Instagram' => url, …]. */
+function redesDelNegocio(): array {
+    return array_filter([
+        'Instagram' => datoNegocio('instagram'),
+        'Facebook'  => datoNegocio('facebook'),
+        'TikTok'    => datoNegocio('tiktok'),
+    ]);
 }
 
 /** Un dato de contacto del negocio: 'nombre' · 'telefono' · 'correo' · 'direccion' · 'horario'. */
@@ -16,9 +78,10 @@ function datoNegocio(string $clave): string {
     return (string)(configNegocio()[$clave] ?? '');
 }
 
-/** Teléfono del negocio solo con dígitos, para enlaces wa.me y tel:. */
+/** Teléfono del negocio solo con dígitos y con indicativo, para enlaces wa.me y tel:. */
 function telefonoNegocioDigitos(): string {
-    return preg_replace('/\D+/', '', datoNegocio('telefono'));
+    $telefono = datoNegocio('telefono');
+    return formatearTelefonoWhatsapp($telefono) ?? preg_replace('/\D+/', '', $telefono);
 }
 
 /** Indicativo que se antepone a los celulares locales de 10 dígitos (Colombia). */

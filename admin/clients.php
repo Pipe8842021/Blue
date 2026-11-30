@@ -143,11 +143,11 @@ require_once __DIR__ . '/../includes/admin_layout.php';
                 'name' => $c['name'], 'phone' => $c['phone'], 'email' => $c['email'], 'notes' => $c['notes'],
                 'total' => (int)$c['total_appts'], 'completed' => (int)$c['completed_appts'],
                 'spent' => formatPrice((float)$c['total_spent']),
-                'last' => $c['last_visit'] ? date('d M Y', strtotime($c['last_visit'])) : '—',
+                'last' => $c['last_visit'] ? fechaCorta($c['last_visit']) : '—',
                 'tag' => $tag[0], 'tagClass' => $tag[1],
                 'wa' => formatearTelefonoWhatsapp((string)$c['phone']) ?? '',
                 'citas' => array_map(fn($x) => [
-                    'date' => date('d M Y', strtotime($x['date'])),
+                    'date' => fechaCorta($x['date']),
                     'services' => $x['services'] ?? '—', 'status' => $x['status'],
                     'total' => formatPrice((float)$x['total']),
                 ], array_slice($citasPorCliente[$c['id']] ?? [], 0, 8)),
@@ -166,12 +166,12 @@ require_once __DIR__ . '/../includes/admin_layout.php';
                 <div><?= e($c['phone']) ?></div>
                 <?php if ($c['email']): ?><div style="color:var(--muted);font-size:12px"><?= e($c['email']) ?></div><?php endif; ?>
               </td>
-              <td>
-                <span class="pill"><?= (int)$c['total_appts'] ?> total</span>
-                <?php if ((int)$c['completed_appts'] > 0): ?><span class="pill pill-muted"><?= (int)$c['completed_appts'] ?> ✓</span><?php endif; ?>
+              <td style="white-space:nowrap">
+                <div style="font-weight:600"><?= (int)$c['total_appts'] ?> <?= (int)$c['total_appts'] === 1 ? 'cita' : 'citas' ?></div>
+                <?php if ((int)$c['completed_appts'] > 0): ?><div class="client-phone"><?= (int)$c['completed_appts'] ?> atendida<?= (int)$c['completed_appts'] === 1 ? '' : 's' ?></div><?php endif; ?>
               </td>
               <td style="font-weight:600"><?= formatPrice((float)$c['total_spent']) ?></td>
-              <td><?= $c['last_visit'] ? date('d M Y', strtotime($c['last_visit'])) : '<span style="color:var(--muted)">—</span>' ?></td>
+              <td style="white-space:nowrap"><?= $c['last_visit'] ? e(fechaCorta($c['last_visit'])) : '<span style="color:var(--muted)">—</span>' ?></td>
               <td>
                 <div class="rowmenu">
                   <button type="button" class="rowmenu-trigger" aria-label="Acciones">

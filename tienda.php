@@ -45,8 +45,9 @@ $icoBolsa = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Tienda — Blue Therapy</title>
-  <meta name="description" content="Productos de Blue Therapy: arma tu pedido en línea y recógelo en el centro.">
+  <title>Tienda — <?= e(datoNegocio('nombre')) ?></title>
+  <?= enlaceIconoNegocio() ?>
+  <meta name="description" content="Productos de <?= e(datoNegocio('nombre')) ?>: arma tu pedido en línea y recógelo en el centro.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -58,13 +59,15 @@ $icoBolsa = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 <!-- ── Barra superior ── -->
 <nav class="t-nav">
   <a href="/Blue/" class="t-brand">
+    <?php if ($logo = imagenLogoNegocio(44)): echo $logo; else: [$marca1, $marca2] = partesNombreNegocio(); ?>
     <span class="t-brand-mark">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="#5bc4b8"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5S13.38 11.5 12 11.5z"/></svg>
     </span>
     <span>
-      <span class="t-brand-name" style="display:block">Blue</span>
-      <span class="t-brand-sub">THERAPY</span>
+      <span class="t-brand-name" style="display:block"><?= e($marca1) ?></span>
+      <span class="t-brand-sub"><?= e(mb_strtoupper($marca2)) ?></span>
     </span>
+    <?php endif; ?>
   </a>
   <div class="t-nav-links">
     <a href="/Blue/booking.php" class="t-nav-extra">Agendar cita</a>

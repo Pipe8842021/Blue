@@ -48,7 +48,7 @@ $config = [
 
     // ── Remitente ──────────────────────────────────────────────
     'remitente_email'  => 'reservas@blue-therapy.local',
-    'remitente_nombre' => 'Blue Therapy',
+    'remitente_nombre' => '',   // vacío = el nombre del negocio (Configuración del panel)
 
     // Se le agrega automáticamente a cada correo para que el cliente pueda
     // responder directo (déjalo vacío para usar el mismo remitente).

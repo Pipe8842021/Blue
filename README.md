@@ -81,7 +81,11 @@ php tests/correo.php
 php tests/tienda.php
 php tests/inventario.php
 php tests/xss_panel.php
+php tests/ajustes.php
+php tests/panel.php
 ```
+
+Datos del negocio, logo, tableros e informes: [`docs/CONFIGURACION_Y_PANEL.md`](docs/CONFIGURACION_Y_PANEL.md).
 
 ## Estructura
 

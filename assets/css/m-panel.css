@@ -1,0 +1,188 @@
+/* ============================================================
+   m-panel.css — Capa de diseño común a los paneles (admin y profesional).
+   Se carga después de admin.css y de los estilos de cada módulo.
+   Responsable: Felipe (cambio acordado con el equipo).
+   ============================================================ */
+
+:root {
+  --viz-1: #2a9d8f;        /* serie principal: ingresos, margen, citas */
+  --viz-2: #c9822e;        /* segunda serie: egresos, insumos */
+  --viz-1-suave: #a9dad3;  /* días ya pasados */
+  --viz-hoy: #17655d;      /* hoy */
+  --texto-2: #5f6b76;      /* texto secundario con contraste AA */
+}
+
+/* ── Detalles del navegador con la marca ── */
+::selection { background: rgba(91,196,184,.3); }
+.admin-content :focus-visible, .admin-topbar :focus-visible, .admin-sidebar :focus-visible, .modal :focus-visible {
+  outline: 2px solid var(--viz-1); outline-offset: 2px;
+}
+.admin-content { caret-color: var(--viz-hoy); scrollbar-color: #c9d3d6 transparent; }
+.data-table td, .kpi-valor, .summary-card .value, .hbarra-cifra { font-variant-numeric: tabular-nums lining-nums; }
+
+/* ── Un solo título por pantalla ──
+   Si la página trae su encabezado, la barra superior no lo repite. */
+.admin-main:has(.page-head h2) .topbar-title { display: none; }
+.topbar-actions { margin-left: auto; }
+.page-head h2 { font-family: 'Playfair Display', serif; font-size: 25px; font-weight: 700; letter-spacing: -.01em; text-wrap: balance; }
+.page-head p { color: var(--texto-2); }
+.page-head-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ── Legibilidad ── */
+.data-table th, .client-phone, .form-hint, .summary-card .label, .empty-state-desc { color: var(--texto-2); }
+.card-title { text-wrap: balance; }
+.card-sub { margin-left: auto; font-size: 12px; color: var(--texto-2); }
+.card-enlace { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--viz-hoy); white-space: nowrap; }
+.card-enlace:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* ── Indicadores: un panel dividido ── */
+.kpi, .summary-grid {
+  background: var(--white); border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: var(--shadow-sm); overflow: hidden;
+}
+.kpi { display: grid; grid-template-columns: repeat(var(--kpi-columnas, 4), minmax(0, 1fr)); margin: 0 0 20px; }
+.kpi-celda { padding: 18px 22px; }
+.kpi-celda + .kpi-celda { border-left: 1px solid var(--border); }
+.kpi dt { font-size: 12.5px; font-weight: 600; color: var(--texto-2); }
+.kpi dd { margin: 0; }
+.kpi dd.kpi-valor { margin-top: 6px; font-size: 28px; font-weight: 700; line-height: 1.15; color: var(--dark); overflow-wrap: anywhere; }
+.kpi dd.kpi-detalle { margin-top: 4px; font-size: 12px; color: var(--texto-2); }
+.kpi-detalle a { font-weight: 600; color: var(--viz-hoy); }
+.kpi-detalle a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.summary-grid { gap: 0; }
+.summary-grid .summary-card { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+.summary-grid .summary-card + .summary-card { border-left: 1px solid var(--border); }
+.summary-grid .summary-card .value { font-family: 'DM Sans', system-ui, sans-serif; color: var(--dark); }
+.summary-grid .summary-card .value.inv-negativo { color: var(--cancelled); }
+.summary-card.income .label::before, .summary-card.expense .label::before {
+  content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 3px; background: var(--viz-1);
+}
+.summary-card.expense .label::before { background: var(--viz-2); }
+
+/* ── Rejillas del tablero e informes ── */
+.tablero { display: grid; gap: 16px; margin-bottom: 16px; align-items: start; }
+.tablero > * { min-width: 0; }
+.tablero > .card { margin: 0; }
+.tablero--principal { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); }
+.tablero--tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tablero--dos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tablero-columna { display: grid; gap: 16px; }
+.tablero-columna > .card { margin: 0; }
+
+/* ── Gráficas ── */
+.graf { position: relative; height: 250px; }
+.graf-leyenda { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 14px; padding: 0; list-style: none; font-size: 12px; color: var(--texto-2); }
+.graf-leyenda li { display: flex; align-items: center; gap: 7px; }
+.graf-leyenda i { width: 10px; height: 10px; border-radius: 3px; background: var(--viz-1); }
+.graf-leyenda i.serie-2 { background: var(--viz-2); }
+.graf-leyenda i.serie-pasado { background: var(--viz-1-suave); }
+.graf-leyenda i.serie-hoy { background: var(--viz-hoy); }
+.graf-vacio { margin: 0; padding: 22px 0; text-align: center; font-size: 13px; color: var(--texto-2); }
+.graf-vacio--lista { padding: 32px 20px; }
+.graf-datos { margin-top: 12px; font-size: 12px; }
+.graf-datos summary { cursor: pointer; font-weight: 600; color: var(--viz-hoy); width: fit-content; }
+.graf-datos table { width: 100%; margin-top: 10px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.graf-datos th, .graf-datos td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: right; font-weight: 400; }
+.graf-datos th:first-child { text-align: left; }
+.graf-datos thead th { font-weight: 700; color: var(--texto-2); }
+
+.hbarras { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.hbarras li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: baseline; }
+.hbarra-nombre { font-size: 13px; font-weight: 600; color: var(--dark); overflow-wrap: anywhere; }
+.hbarra-nombre small, .hbarra-cifra small { font-weight: 400; color: var(--texto-2); }
+.hbarra-nombre svg { width: 14px; height: 14px; margin-right: 8px; vertical-align: -2px; }
+.hbarra-cifra { font-size: 13px; font-weight: 700; color: var(--dark); white-space: nowrap; }
+.hbarra-pista { grid-column: 1 / -1; display: flex; gap: 2px; height: 8px; border-radius: 4px; background: #eef2f3; overflow: hidden; }
+.hbarra-pista > span { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--viz-1); }
+.hbarra-pista > span.serie-2 { background: var(--viz-2); }
+.hbarra-pista--apilada > span:first-child:not(:only-child) { border-radius: 0; }
+
+.estado-completed { color: var(--completed); }
+.estado-confirmed { color: var(--confirmed); }
+.estado-pending   { color: var(--pending); }
+.estado-cancelled { color: var(--cancelled); }
+.hbarra-pista > span.fondo-completed { background: var(--completed); }
+.hbarra-pista > span.fondo-confirmed { background: var(--confirmed); }
+.hbarra-pista > span.fondo-pending   { background: var(--pending); }
+.hbarra-pista > span.fondo-cancelled { background: var(--cancelled); }
+
+/* ── Lista compacta de citas ── */
+.mini-list a.mini-item { color: inherit; text-decoration: none; transition: background var(--t); }
+.mini-list a.mini-item:hover { background: #f7faf9; }
+.mini-list li + li .mini-item { border-top: 1px solid var(--border); }
+.mini-fecha {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 44px; height: 44px; border-radius: 10px; background: var(--teal-light);
+  font-size: 10.5px; font-weight: 600; line-height: 1.1; color: var(--viz-hoy);
+}
+.mini-fecha b { font-size: 16px; font-weight: 700; }
+.mini-list .mini-name, .mini-list .mini-sub { display: block; }
+
+/* ── Paginación con saltos ── */
+.pagination span.salto { border: 0; background: transparent; color: var(--texto-2); }
+
+/* ── Selector de vista (Próximas / Historial) ── */
+.segmentos { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 10px; background: var(--white); }
+.segmentos a { padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--texto-2); text-decoration: none; }
+.segmentos a:hover { color: var(--dark); }
+.segmentos a.activo { background: var(--teal-light); color: var(--viz-hoy); }
+
+/* ── Informes impresos ── */
+.solo-impresion { display: none; }
+
+@media (max-width: 1100px) {
+  .tablero--principal { grid-template-columns: minmax(0, 1fr); }
+  .tablero--tres { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 768px) {
+  .tablero--tres, .tablero--dos { grid-template-columns: minmax(0, 1fr); }
+  .kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpi-celda { padding: 14px 16px; }
+  .kpi-celda:nth-child(odd) { border-left: 0; }
+  .kpi-celda:nth-child(n+3) { border-top: 1px solid var(--border); }
+  .kpi dd.kpi-valor { font-size: 23px; }
+  .summary-grid .summary-card + .summary-card { border-left: 0; border-top: 1px solid var(--border); }
+  .graf { height: 220px; }
+  .page-head h2 { font-size: 22px; }
+  .admin-topbar { flex-wrap: wrap; }
+  .topbar-actions { flex-wrap: wrap; justify-content: flex-end; }
+}
+
+@media print {
+  .admin-sidebar, .admin-topbar, .filters-bar, .tabs, .btn, .btn-action, .rowmenu, .action-btns, .flash,
+  .modal-overlay, .graf-datos, .card-enlace, .no-imprimir, .table-scroll-badge { display: none !important; }
+  body { background: #fff !important; }
+  .admin-main { margin: 0 !important; }
+  .admin-content { padding: 0 !important; }
+  .card, .kpi, .summary-grid { box-shadow: none !important; border: 1px solid #d6dbdf; break-inside: avoid; }
+  .solo-impresion { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; padding-bottom: 12px; border-bottom: 2px solid var(--viz-hoy); }
+  .tablero--principal, .tablero--tres, .tablero--dos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hbarra-pista, .hbarra-pista > span, .graf-leyenda i, .summary-card .label::before { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .data-table { font-size: 11px; }
+}
+
+/* ── Finanzas ── */
+.fin-variacion { margin-top: 4px; min-height: 18px; font-size: 12px; color: var(--texto-2); }
+.filters-bar .segmentos { margin-right: auto; }
+@media (max-width: 560px) {
+  .filters-bar .fin-date-range { display: flex; width: 100%; flex-direction: row; align-items: center; gap: 8px; }
+  .filters-bar .fin-date-range .filter-input { flex: 1; min-width: 0; width: 100%; }
+}
+
+/* ── Ajustes de columnas angostas ── */
+.mini-list .mini-main { flex: 1; min-width: 0; }
+.mini-list .mini-pie { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 5px; font-size: 11.5px; color: var(--texto-2); }
+.mini-list .mini-item { align-items: flex-start; }
+.tablero--principal .inv-margen { margin: 0; }
+.tablero--principal .inv-margen .card-header { gap: 12px; }
+.tablero--principal .inv-margen .inv-cifras { grid-template-columns: 1fr; gap: 14px; }
+.tablero--principal .inv-margen .inv-cifras > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.tablero--principal .inv-margen .inv-cifras dt { margin: 0; }
+.tablero--principal .inv-margen .inv-cifras dd { white-space: nowrap; }
+
+.inv-cifras dt, .inv-nota, .settings-panel-head p, .settings-nav-desc, .mini-list .mini-sub { color: var(--texto-2); }
+
+@media print {
+  .page-head, .inv-enlace, .segmentos { display: none !important; }
+}

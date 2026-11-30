@@ -9,6 +9,8 @@
 require_once __DIR__ . '/h-cancelaciones.php';
 // Color de cada profesional en calendarios, listados y asignación.
 require_once __DIR__ . '/h-colores.php';
+// Fechas en español para los listados.
+require_once __DIR__ . '/h-fechas.php';
 // Completar una cita descuenta los insumos que gastan sus servicios.
 require_once __DIR__ . '/h-consumo-insumos.php';
 

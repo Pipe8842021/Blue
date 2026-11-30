@@ -3,6 +3,7 @@ require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/session.php';
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/h-pedidos.php';
+require_once __DIR__ . '/../includes/h-fechas.php';
 
 requireRole('admin', '/Blue/login.php');
 $db = getDB();
@@ -70,7 +71,7 @@ require_once __DIR__ . '/../includes/admin_layout.php';
 
 /** "02 nov 2026 · 3:05 PM" o un guion si no hay fecha. */
 function fechaHoraPedido(?string $fecha): string {
-    return $fecha ? date('d M Y', strtotime($fecha)) . ' · ' . date('g:i A', strtotime($fecha)) : '—';
+    return $fecha ? fechaCorta($fecha) . ' · ' . date('g:i A', strtotime($fecha)) : '—';
 }
 ?>
 

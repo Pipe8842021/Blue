@@ -59,13 +59,15 @@ try {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title><?= e($pageTitle) ?> — Blue Therapy Admin</title>
+  <title><?= e($pageTitle) ?> — <?php require_once __DIR__ . '/h-negocio.php'; echo e(datoNegocio('nombre')); ?> Admin</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="/Blue/assets/css/admin.css?v=<?= @filemtime(__DIR__ . '/../assets/css/admin.css') ?>">
   <?php foreach ($extraCss as $css): ?>
   <link rel="stylesheet" href="<?= e($css) ?>">
   <?php endforeach; ?>
+  <link rel="stylesheet" href="/Blue/assets/css/m-panel.css?v=<?= @filemtime(__DIR__ . '/../assets/css/m-panel.css') ?>">
+  <?php require_once __DIR__ . '/h-negocio.php'; echo enlaceIconoNegocio(); ?>
 </head>
 <body>
 <div class="admin-wrap">
@@ -74,13 +76,16 @@ try {
 <aside class="admin-sidebar" id="adminSidebar">
 
   <div class="sidebar-logo">
+    <?php require_once __DIR__ . '/h-negocio.php';
+    if ($logo = imagenLogoNegocio(46, 'sidebar-logo-img')): echo $logo; else: [$marca1, $marca2] = partesNombreNegocio(); ?>
     <div class="sidebar-logo-mark">
       <svg viewBox="0 0 24 24" fill="#5bc4b8"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5S13.38 11.5 12 11.5z"/></svg>
     </div>
     <div class="sidebar-logo-text">
-      <div class="sidebar-logo-blue">Blue</div>
-      <div class="sidebar-logo-therapy">Therapy</div>
+      <div class="sidebar-logo-blue"><?= e($marca1) ?></div>
+      <div class="sidebar-logo-therapy"><?= e($marca2) ?></div>
     </div>
+    <?php endif; ?>
   </div>
 
   <div class="sidebar-section">

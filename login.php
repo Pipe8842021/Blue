@@ -2,6 +2,7 @@
 require_once __DIR__ . '/includes/session.php';
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/functions.php';
+require_once __DIR__ . '/includes/h-negocio.php';
 
 // Cabeceras de seguridad — página de login, sin razón para ser embebida en un iframe.
 header('X-Frame-Options: DENY');
@@ -49,7 +50,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Iniciar sesión — Blue Therapy</title>
+    <title>Iniciar sesión — <?= e(datoNegocio('nombre')) ?></title>
+    <?= enlaceIconoNegocio() ?>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="/Blue/assets/css/global.css">
@@ -67,6 +69,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <div class="auth-left__content">
 
             <div class="auth-left__logo">
+                <?php if ($logo = imagenLogoNegocio(64, 'marca-logo--login')): echo $logo; else: [$marca1, $marca2] = partesNombreNegocio(); ?>
                 <div class="auth-left__logo-emblem">
                     <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                         <path d="M12 3C12 3 7 7 7 12C7 14.5 8.5 16.5 10 17.5L12 21L14 17.5C15.5 16.5 17 14.5 17 12C17 7 12 3 12 3Z" fill="#5BC4D0" opacity="0.9"/>
@@ -75,9 +78,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     </svg>
                 </div>
                 <div class="auth-left__logo-text">
-                    <span class="auth-left__logo-blue">Blue</span>
-                    <span class="auth-left__logo-therapy">Therapy</span>
+                    <span class="auth-left__logo-blue"><?= e($marca1) ?></span>
+                    <span class="auth-left__logo-therapy"><?= e($marca2) ?></span>
                 </div>
+                <?php endif; ?>
             </div>
 
             <h2 class="auth-left__title">
