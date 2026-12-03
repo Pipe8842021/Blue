@@ -157,12 +157,18 @@ if ($codigo === 0) {
     echo "  Apache no responde: se omiten las pruebas por HTTP\n";
 } else {
     guardarAjustes($db, 'inicio', ['hero_etiqueta' => 'Etiqueta de prueba', 'hero_titulo' => "Título <b>{$sello}</b>", 'hero_destacado' => 'calma',
-        'hero_texto' => 'Texto de prueba', 'lema' => 'Lema de prueba', 'cifra_clientes' => '10+', 'cifra_calificacion' => '',
-        'cifra_experiencia' => '', 'cifra_tratamientos' => ''], 1);
+        'hero_texto' => 'Texto de prueba', 'lema' => 'Lema de prueba'], 1);
     [, $inicio] = http("{$url}/index.php", $anonimo);
     comprobar('El sitio muestra el teléfono y el nombre configurados', str_contains($inicio, '+57 300 111 2233') && str_contains($inicio, 'Spa Prueba'));
     comprobar('Los textos de la portada salen escapados', str_contains($inicio, "Título &lt;b&gt;{$sello}") && !str_contains($inicio, "<b>{$sello}"));
-    comprobar('Una cifra vacía se oculta', str_contains($inicio, 'Clientes Felices') && !str_contains($inicio, 'Años de Experiencia'));
+    // La franja oscura muestra datos que salen del sistema, no cifras escritas a mano.
+    comprobar('La franja de la portada no tiene cifras inventadas',
+        !str_contains($inicio, 'Clientes Felices') && !str_contains($inicio, 'Años de Experiencia') && !str_contains($inicio, 'Calificación'));
+    $servicios = (int)$db->query('SELECT COUNT(*) FROM services WHERE active = 1 AND is_assessment = 0')->fetchColumn();
+    comprobar('Muestra los servicios reales del catálogo y la regla de cancelación',
+        str_contains($inicio, 'Reserva en línea')
+        && ($servicios === 0 || preg_match('#stat-num">' . $servicios . '</div>#', $inicio))
+        && str_contains($inicio, horasMinimasCancelacion() . ' h'), "{$servicios} servicios");
 
     $admin = sesion($db, $url, 'admin');
     foreach (['negocio', 'marca', 'inicio', 'reglas', 'team', 'payments', 'mail', 'profile', 'security'] as $tab) {
@@ -189,17 +195,35 @@ if ($codigo === 0) {
     configNegocio(true);
     $logo = urlLogoNegocio();
     comprobar('Se puede subir un logo', $logo !== null && str_contains($logo, '/assets/img/marca/logo_'), (string)$logo);
+    // El logo reemplaza solo el círculo: el nombre del negocio sigue a su lado.
+    $selloYNombre = fn(string $html, string $claseTexto) => substr_count($html, 'class="marca-sello"') >= 1
+        && preg_match('/class="' . $claseTexto . '[^"]*"/', $html) === 1 && str_contains($html, 'Desde la web');
     [, $inicio] = http("{$url}/index.php", $anonimo);
-    comprobar('El sitio usa el logo subido', str_contains($inicio, 'class="marca-logo'));
+    comprobar('El sitio pone el logo en el círculo y conserva el nombre', $selloYNombre($inicio, 'nav-logo-text')
+        && substr_count($inicio, 'class="marca-sello"') === 2, substr_count($inicio, 'class="marca-sello"') . ' círculos');
     [, $panel] = http("{$url}/admin/settings.php?tab=marca", $admin);
-    comprobar('El panel usa el logo subido', str_contains($panel, 'sidebar-logo-img'));
+    comprobar('El panel también', $selloYNombre($panel, 'sidebar-logo-text'));
     [$codigo] = http("{$url}" . substr((string)$logo, strlen('/Blue')), $anonimo);
     comprobar('La imagen del logo se puede ver', $codigo === 200, "HTTP {$codigo}");
     [, $login] = http("{$url}/login.php", $anonimo);
-    comprobar('Y el inicio de sesión también', str_contains($login, 'marca-logo'));
+    comprobar('Y el inicio de sesión', $selloYNombre($login, 'auth-left__logo-text'));
+    // El ícono de la pestaña es una copia redonda: esquinas transparentes, centro opaco.
+    preg_match('/<link rel="icon" href="([^"]+)"/', $inicio, $icono);
+    $rutaIcono = isset($icono[1]) ? __DIR__ . '/..' . substr(rawurldecode($icono[1]), strlen('/Blue')) : '';
+    $imagen    = is_file($rutaIcono) ? @imagecreatefrompng($rutaIcono) : false;
+    comprobar('El ícono de la pestaña es una copia redonda del logo', $imagen
+        && str_contains($icono[1], '/marca/icono_') && imagesx($imagen) === 128
+        && (imagecolorat($imagen, 0, 0) >> 24 & 0x7F) === 127 && (imagecolorat($imagen, 64, 64) >> 24 & 0x7F) === 0, $icono[1] ?? 'sin ícono');
+    foreach (['booking.php', 'legal.php', 'pedido.php'] as $pagina) {   // tienda.php ya solo redirige a la portada
+        [, $html] = http("{$url}/{$pagina}", $anonimo);
+        comprobar("«{$pagina}» pone el logo en el círculo y conserva el nombre",
+            str_contains($html, 'class="marca-sello"') && str_contains($html, '>Desde<'));
+    }
     http("{$url}/admin/settings.php", $admin, http_build_query(['action' => 'logo_quitar', 'csrf_token' => $token]));
     configNegocio(true);
     comprobar('Quitar el logo vuelve a la marca por defecto', urlLogoNegocio() === null);
+    clearstatcache();   // is_file() recuerda el resultado anterior
+    comprobar('Y borra también su ícono redondo', $rutaIcono !== '' && !is_file($rutaIcono));
 
     $staff = sesion($db, $url, 'staff');
     [$codigo] = http("{$url}/admin/settings.php?tab=negocio", $staff);

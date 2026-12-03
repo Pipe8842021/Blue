@@ -4,7 +4,7 @@
  * Responsable: Felipe (módulo Tienda).
  *
  * Flujo:
- *   1. El cliente arma su pedido en tienda.php → api/pedido_crear.php → crearPedido().
+ *   1. El cliente arma su pedido en la portada (#tienda) → api/pedido_crear.php → crearPedido().
  *      El stock se descuenta al crearlo, para que nadie compre lo mismo dos veces.
  *   2. Con la pasarela activa paga en el checkout de Wompi (iniciarPagoPedido());
  *      si no, el pedido queda «por pagar» y el equipo lo cobra y lo marca pagado
@@ -76,6 +76,45 @@ function pasosPedido(string $estado): array {
 /** ¿Se cobra en línea? Solo con la pasarela configurada de verdad (no en modo demostración). */
 function pedidosPagoEnLinea(): bool {
     return pagosEnLineaActivos() && !pagosEnModoDemo();
+}
+
+/**
+ * Lo que necesita la sección «Tienda» de la portada (includes/_tienda_inicio.php).
+ * Antes devuelve al inventario lo apartado por pedidos que nunca se pagaron.
+ * Si la base falla, la tienda sale vacía y la portada sigue.
+ * @return array ['productos' => [...], 'pagoEnLinea' => bool, 'correoActivo' => bool, 'js' => [...]]
+ */
+function datosTiendaPublica(): array {
+    $productos = [];
+    try {
+        $db = getDB();
+        liberarPedidosVencidos($db);
+        $productos = productosParaTienda($db);   // destacados primero
+    } catch (Throwable $e) {
+        error_log('[Blue/Tienda] No se pudo cargar el catálogo: ' . $e->getMessage());
+    }
+
+    $pagoEnLinea  = pedidosPagoEnLinea();
+    $correoActivo = correoActivo();
+    return [
+        'productos'    => $productos,
+        'pagoEnLinea'  => $pagoEnLinea,
+        'correoActivo' => $correoActivo,
+        // Lo único que necesita tienda.js de cada producto (los precios solo se muestran: el cobro lo calcula el servidor).
+        'js' => [
+            'productos' => array_map(fn($p) => [
+                'id'      => $p['id'],
+                'name'    => $p['name'],
+                'price'   => $p['price'],
+                'stock'   => $p['stock'],
+                'agotado' => $p['agotado'],
+                'image'   => urlImagenProducto($p['image'] ?? null),
+            ], $productos),
+            'pagoEnLinea'  => $pagoEnLinea,
+            'maxUnidades'  => PEDIDO_MAX_UNIDADES_LINEA,
+            'correoActivo' => $correoActivo,
+        ],
+    ];
 }
 
 // ══════════════════════════════════════════════════════════

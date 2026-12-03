@@ -18,12 +18,14 @@ Proyecto en equipo de 3 personas. Sin frameworks: PHP 8, MySQL y JavaScript puro
 - Agenda propia por profesional.
 - Abono en línea con Wompi: la cita queda confirmada sola cuando el pago se aprueba.
 - Cancelación con política de 24 horas y devolución del abono.
-- Tienda de productos con pedidos.
+- Clientes VIP: con su teléfono y su documento registrado reservan sin abono y la cita queda confirmada al instante.
+- Tienda de productos dentro de la página de inicio: catálogo, carrito y pedido sin salir de la portada.
 
 **Para el centro**
 - Dashboard con indicadores y gráficas (Chart.js).
 - Citas con ciclo completo: pendiente, confirmada, completada o cancelada.
 - Calendario, clientes con historial, servicios, galería y finanzas con resumen mensual.
+- Etiqueta VIP para clientes: requiere su documento, que solo registra el administrador; desde la ficha se le avisa por WhatsApp.
 - Panel del profesional (staff) con su agenda y sus citas.
 - Inventario de insumos: cada cita completada los descuenta y muestra el margen real de cada servicio ([guía](docs/INVENTARIO.md)).
 - Avisos por correo, enlaces directos a WhatsApp y comprobante imprimible.
@@ -83,6 +85,8 @@ php tests/inventario.php
 php tests/xss_panel.php
 php tests/ajustes.php
 php tests/panel.php
+php tests/legal.php
+php tests/vip.php
 ```
 
 Datos del negocio, logo, tableros e informes: [`docs/CONFIGURACION_Y_PANEL.md`](docs/CONFIGURACION_Y_PANEL.md).

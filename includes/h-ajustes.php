@@ -25,6 +25,9 @@ function camposAjustes(): array {
             'instagram' => ['etiqueta' => 'Instagram', 'tipo' => 'enlace', 'max' => 200, 'dominio' => 'instagram.com', 'ayuda' => 'Enlace completo. Vacío = no se muestra.'],
             'facebook'  => ['etiqueta' => 'Facebook', 'tipo' => 'enlace', 'max' => 200, 'dominio' => 'facebook.com'],
             'tiktok'    => ['etiqueta' => 'TikTok', 'tipo' => 'enlace', 'max' => 200, 'dominio' => 'tiktok.com'],
+            'razon_social' => ['etiqueta' => 'Razón social o titular', 'tipo' => 'texto', 'max' => 120, 'ayuda' => 'Tal como figura en el RUT o en la Cámara de Comercio. Aparece en la información legal del sitio.'],
+            'nit'          => ['etiqueta' => 'NIT o cédula', 'tipo' => 'nit', 'max' => 20, 'ayuda' => 'Ejemplo: 900.123.456-7. Vacío = se muestra «pendiente de publicar».'],
+            'permisos'     => ['etiqueta' => 'Permisos y licencias', 'tipo' => 'parrafo', 'max' => 1500, 'ayuda' => 'Registros sanitarios, licencias y datos de las profesionales. Un permiso por renglón. Vacío = «Próximamente».'],
         ],
         'inicio' => [
             'hero_etiqueta'      => ['etiqueta' => 'Frase corta de arriba', 'tipo' => 'texto', 'max' => 60],
@@ -32,10 +35,6 @@ function camposAjustes(): array {
             'hero_destacado'     => ['etiqueta' => 'Palabra resaltada al final', 'tipo' => 'texto', 'max' => 30, 'ayuda' => 'Se muestra en color al final del título.'],
             'hero_texto'         => ['etiqueta' => 'Texto de la portada', 'tipo' => 'parrafo', 'max' => 300, 'requerido' => true],
             'lema'               => ['etiqueta' => 'Texto del pie de página', 'tipo' => 'parrafo', 'max' => 200],
-            'cifra_clientes'     => ['etiqueta' => 'Cifra «Clientes Felices»', 'tipo' => 'texto', 'max' => 12, 'ayuda' => 'Escribe solo cifras reales. Vacía = no se muestra.'],
-            'cifra_calificacion' => ['etiqueta' => 'Cifra «Calificación»', 'tipo' => 'texto', 'max' => 12],
-            'cifra_experiencia'  => ['etiqueta' => 'Cifra «Años de Experiencia»', 'tipo' => 'texto', 'max' => 12],
-            'cifra_tratamientos' => ['etiqueta' => 'Cifra «Tratamientos Realizados»', 'tipo' => 'texto', 'max' => 12],
         ],
         'reglas' => [
             'horas_minimas_cancelacion' => ['etiqueta' => 'Horas mínimas para que el cliente cancele', 'tipo' => 'entero', 'min' => 0, 'max' => 168, 'requerido' => true, 'ayuda' => 'Cancelar a tiempo deja el abono por devolver; después solo cancela el equipo.'],
@@ -67,8 +66,21 @@ function errorDeCampo(array $campo, string $valor): ?string {
         'telefono' => preg_match('/^\+?[0-9 ()\-]{7,}$/', $valor) && strlen(preg_replace('/\D+/', '', $valor)) >= 7
                       ? null : 'Escribe un teléfono válido, por ejemplo +57 300 123 4567.',
         'enlace'   => enlaceDeRedValido($valor, $campo['dominio']) ? null : "Pega el enlace completo de {$campo['dominio']} (empieza por https://).",
+        'nit'      => preg_match('/^\d[\d.]{4,16}(-\d)?$/', $valor) ? null : 'Escribe solo números, puntos y el dígito de verificación, por ejemplo 900.123.456-7.',
         default    => null,
     };
+}
+
+/**
+ * Limpia espacios. Los párrafos conservan sus renglones (máximo una línea en blanco
+ * seguida); el resto de campos queda en una sola línea.
+ */
+function normalizarValorAjuste(string $crudo, string $tipo): string {
+    $texto = str_replace(["\r\n", "\r"], "\n", $crudo);
+    if ($tipo !== 'parrafo') return trim((string)preg_replace('/\s+/u', ' ', $texto));
+
+    $texto = (string)preg_replace(['/[^\S\n]+/u', '/ ?\n ?/', '/\n{3,}/'], [' ', "\n", "\n\n"], $texto);
+    return trim($texto);
 }
 
 /**
@@ -84,7 +96,7 @@ function validarAjustes(string $grupo, array $post): array {
             $errores[$clave] = 'El valor no es válido.';
             continue;
         }
-        $valor = trim((string)preg_replace('/\s+/u', ' ', (string)$crudo));
+        $valor = normalizarValorAjuste((string)$crudo, $campo['tipo']);
         $error = errorDeCampo($campo, $valor);
         if ($error !== null) $errores[$clave] = $error;
         $valores[$clave] = $valor;
@@ -162,6 +174,7 @@ function guardarLogoNegocio(PDO $db, array $archivo, int $usuarioId): array {
         return ['ok' => false, 'msg' => 'No se pudo guardar el logo.'];
     }
     eliminarImagenDe(carpetaMarca(), $anterior);
+    if ($anterior !== '') eliminarImagenDe(carpetaMarca(), nombreIconoRedondo($anterior));   // su ícono de la pestaña
     configNegocio(true);
     return ['ok' => true, 'msg' => 'Logo actualizado.'];
 }
@@ -170,6 +183,7 @@ function quitarLogoNegocio(PDO $db, int $usuarioId): array {
     $anterior = datoNegocio('logo');
     escribirAjuste($db, 'logo', '', $usuarioId);
     eliminarImagenDe(carpetaMarca(), $anterior);
+    if ($anterior !== '') eliminarImagenDe(carpetaMarca(), nombreIconoRedondo($anterior));   // su ícono de la pestaña
     configNegocio(true);
     return ['ok' => true, 'msg' => 'Logo quitado: se usa la marca por defecto.'];
 }

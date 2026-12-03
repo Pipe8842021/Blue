@@ -81,15 +81,15 @@ $correoActivo = correoActivo();
 <!-- ── Navbar ── -->
 <nav style="position:fixed;top:0;left:0;right:0;z-index:100;background:rgba(255,255,255,.95);backdrop-filter:blur(12px);border-bottom:1px solid rgba(0,0,0,.06);display:flex;align-items:center;justify-content:space-between;padding:0 32px;height:68px;font-family:'DM Sans',sans-serif">
   <a href="/Blue/" style="display:flex;align-items:center;gap:10px;text-decoration:none">
-    <?php if ($logo = imagenLogoNegocio(44)): echo $logo; else: [$marca1, $marca2] = partesNombreNegocio(); ?>
+    <?php [$marca1, $marca2] = partesNombreNegocio(); ?>
     <div style="width:38px;height:38px;border-radius:50%;background:#1a1a1a;display:flex;align-items:center;justify-content:center">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="#5bc4b8"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5S13.38 11.5 12 11.5z"/></svg>
+      <?php if ($sello = selloLogoNegocio()): echo $sello; else: ?><svg width="20" height="20" viewBox="0 0 24 24" fill="#5bc4b8"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5S13.38 11.5 12 11.5z"/></svg><?php endif; ?>
     </div>
     <div style="line-height:1.1">
       <div style="font-family:'Playfair Display',serif;font-style:italic;font-size:17px;color:#5bc4b8"><?= e($marca1) ?></div>
       <div style="font-size:8px;letter-spacing:3px;text-transform:uppercase;color:#1a1a1a"><?= e($marca2) ?></div>
     </div>
-    <?php endif; ?>
+    
   </a>
   <a href="/Blue/" style="font-size:13px;font-weight:500;color:#777;display:flex;align-items:center;gap:6px">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
@@ -346,6 +346,18 @@ $correoActivo = correoActivo();
           <textarea id="f-note" rows="3" placeholder="¿Algo que debamos saber antes de tu cita?"></textarea>
         </div>
       </div>
+      <!-- Clientes VIP: con su documento (registrado por el equipo) reservan sin abono y la cita entra confirmada. -->
+      <div class="vip-bloque">
+        <button type="button" class="vip-abrir" id="vip-abrir" aria-expanded="false" aria-controls="vip-campo">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          ¿Eres cliente VIP? Confirma con tu documento
+        </button>
+        <div class="form-group vip-campo" id="vip-campo" hidden>
+          <label for="f-vip">Número de documento</label>
+          <input type="text" id="f-vip" maxlength="20" placeholder="El que registraste con nosotros" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="vip-ayuda">
+          <span class="vip-ayuda" id="vip-ayuda">Escribe el documento y el teléfono que tienes registrados en <?= e(datoNegocio('nombre')) ?>: tu cita queda confirmada al instante y sin abono.</span>
+        </div>
+      </div>
       <?php if ($correoActivo): ?>
       <!-- Solo tiene sentido con un correo escrito: booking.js la muestra/oculta según ese campo. -->
       <label class="whatsapp-label" id="email-reminder-label" style="display:none;margin-top:12px">
@@ -416,12 +428,21 @@ $correoActivo = correoActivo();
     <!-- Éxito -->
     <div id="s4-success" class="confirm-wrap" style="display:none">
       <div class="confirm-icon">✓</div>
-      <div class="confirm-title">¡Solicitud enviada!</div>
-      <p class="confirm-subtitle">
+      <div class="confirm-title" id="s4-success-title">¡Solicitud enviada!</div>
+      <p class="confirm-subtitle" id="s4-success-sub">
         Hemos recibido tu solicitud de cita. A continuación el resumen:
       </p>
       <div class="confirm-details"><div class="confirm-details-grid" id="s4-details"></div></div>
-      <div class="confirm-notice">
+      <!-- Cliente VIP: la cita ya quedó confirmada (booking.js elige cuál aviso mostrar). -->
+      <div class="confirm-notice confirm-notice--vip" id="s4-aviso-vip" hidden>
+        <span class="confirm-notice-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span>
+        <div>
+          <strong>Tu cita está confirmada</strong>
+          Como cliente VIP no necesitas abono: te esperamos en la fecha y hora indicadas. Si no puedes asistir, avísanos con
+          al menos <?= horasMinimasCancelacion() ?> horas de anticipación.
+        </div>
+      </div>
+      <div class="confirm-notice" id="s4-aviso-pendiente">
         <span class="confirm-notice-icon"><?= iconoSvg('mensaje', 22) ?></span>
         <div>
           <strong style="display:block;margin-bottom:4px;color:#92580a">Tu cita está pendiente de confirmación</strong>

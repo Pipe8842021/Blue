@@ -3,6 +3,8 @@ require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/session.php';
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/h-agenda.php';   // sqlServiciosDeCita()
+require_once __DIR__ . '/../includes/h-vip.php';      // documento y clientes VIP
+require_once __DIR__ . '/../includes/h-reservas.php'; // urlPublicaBlue(): enlace de reservas para el VIP
 
 requireRole('admin', '/Blue/login.php');
 $db = getDB();
@@ -25,15 +27,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($name === '' || $phone === '') { setFlash('error', 'Nombre y teléfono son obligatorios.'); break; }
                 if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) { setFlash('error', 'El correo no es válido.'); break; }
 
+                // Documento y VIP: solo el administrador los llena (la reserva pública no los toca).
+                // Sin documento no puede ser VIP; se valida antes de guardar nada.
+                $documento = normalizarDocumento((string)($_POST['document'] ?? ''));
+                $esVip     = !empty($_POST['is_vip']);
+                if ($errorVip = errorDatosVip($db, $id, $documento, $esVip)) { setFlash('error', $errorVip); break; }
+
+                $db->beginTransaction();
                 if ($id > 0) {
                     $db->prepare("UPDATE clients SET name=?, phone=?, email=?, notes=? WHERE id=?")
                        ->execute([$name, $phone, $email ?: null, $notes ?: null, $id]);
-                    setFlash('success', 'Cliente actualizado.');
+                    $mensaje = 'Cliente actualizado.';
                 } else {
                     $db->prepare("INSERT INTO clients (name, phone, email, notes) VALUES (?,?,?,?)")
                        ->execute([$name, $phone, $email ?: null, $notes ?: null]);
-                    setFlash('success', 'Cliente creado.');
+                    $id = (int)$db->lastInsertId();
+                    $mensaje = 'Cliente creado.';
                 }
+                guardarDatosVip($db, $id, $documento, $esVip);
+                $db->commit();
+                setFlash('success', $mensaje . ($esVip
+                    ? ' Es cliente VIP: reserva por la página con su teléfono y su documento, sin abono.'
+                    : ''));
                 break;
 
             case 'delete':
@@ -45,7 +60,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 break;
         }
+    } catch (PDOException $e) {
+        // Va antes que RuntimeException (PDOException hereda de ella): el detalle de la base no se muestra.
+        if ($db->inTransaction()) $db->rollBack();
+        error_log('[Blue/Clientes] ' . $e->getMessage());
+        setFlash('error', 'Ocurrió un error al guardar.');
+    } catch (RuntimeException $e) {
+        if ($db->inTransaction()) $db->rollBack();
+        setFlash('error', $e->getMessage());   // mensajes pensados para el admin (h-vip.php)
     } catch (Exception $e) {
+        if ($db->inTransaction()) $db->rollBack();
         setFlash('error', 'Ocurrió un error al guardar.');
     }
     header('Location: /Blue/admin/clients.php' . (($q = $_POST['return_q'] ?? '') ? '?q=' . urlencode($q) : '')); exit;
@@ -55,8 +79,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $search = trim($_GET['q'] ?? '');
 $args = []; $whereSql = '';
 if ($search !== '') {
-    $whereSql = "WHERE c.name LIKE ? OR c.phone LIKE ? OR c.email LIKE ?";
-    $args = ["%$search%", "%$search%", "%$search%"];
+    // El documento se guarda sin puntos: se busca igual ("1.023.456" encuentra "1023456").
+    $docBuscado = normalizarDocumento($search);
+    $whereSql = "WHERE c.name LIKE ? OR c.phone LIKE ? OR c.email LIKE ? OR c.document LIKE ?";
+    $args = ["%$search%", "%$search%", "%$search%", $docBuscado !== '' ? "%$docBuscado%" : ''];
 }
 
 $sql = "
@@ -145,6 +171,7 @@ require_once __DIR__ . '/../includes/admin_layout.php';
                 'spent' => formatPrice((float)$c['total_spent']),
                 'last' => $c['last_visit'] ? fechaCorta($c['last_visit']) : '—',
                 'tag' => $tag[0], 'tagClass' => $tag[1],
+                'id' => (int)$c['id'], 'vip' => (int)$c['is_vip'] === 1, 'documento' => documentoLegible($c['document']),
                 'wa' => formatearTelefonoWhatsapp((string)$c['phone']) ?? '',
                 'citas' => array_map(fn($x) => [
                     'date' => fechaCorta($x['date']),
@@ -157,7 +184,7 @@ require_once __DIR__ . '/../includes/admin_layout.php';
                 <div class="client-cell">
                   <div class="client-avatar"><?= mb_substr($c['name'], 0, 1) ?></div>
                   <div>
-                    <div class="client-name"><?= e($c['name']) ?><?php if ($tag[0] !== ''): ?> <span class="cli-tag <?= $tag[1] ?>"><?= $tag[0] ?></span><?php endif; ?></div>
+                    <div class="client-name"><?= e($c['name']) ?><?php if ((int)$c['is_vip'] === 1): ?> <span class="cli-tag vip" title="Reserva en línea sin abono">VIP</span><?php endif; ?><?php if ($tag[0] !== ''): ?> <span class="cli-tag <?= $tag[1] ?>"><?= $tag[0] ?></span><?php endif; ?></div>
                     <?php if ($c['notes']): ?><div class="client-phone" style="max-width:220px;white-space:normal"><?= e($c['notes']) ?></div><?php endif; ?>
                   </div>
                 </div>
@@ -229,7 +256,21 @@ require_once __DIR__ . '/../includes/admin_layout.php';
           <div class="form-field full"><label>Nombre completo</label><input type="text" name="name" id="cl_name" class="form-control" required></div>
           <div class="form-field"><label>Teléfono</label><input type="tel" name="phone" id="cl_phone" class="form-control" required></div>
           <div class="form-field"><label>Correo (opcional)</label><input type="email" name="email" id="cl_email" class="form-control"></div>
+          <div class="form-field full">
+            <label for="cl_document">Documento <span class="cl-opcional" id="cl_document_nota">(opcional)</span></label>
+            <input type="text" name="document" id="cl_document" class="form-control" maxlength="20" autocomplete="off" placeholder="Cédula, cédula de extranjería o pasaporte">
+            <small class="cl-ayuda">Solo lo registra el equipo. Es obligatorio para clientes VIP: lo escriben al reservar, junto con su teléfono.</small>
+          </div>
           <div class="form-field full"><label>Notas (opcional)</label><textarea name="notes" id="cl_notes" class="form-control" placeholder="Alergias, preferencias, observaciones…"></textarea></div>
+          <div class="form-field full">
+            <label class="vip-check">
+              <input type="checkbox" name="is_vip" value="1" id="cl_vip">
+              <span>
+                <strong>Cliente VIP</strong>
+                <span>Reserva por la página sin pagar abono y su cita queda confirmada sola. Para reservar como VIP escribe su teléfono y su documento.</span>
+              </span>
+            </label>
+          </div>
         </div>
       </div>
       <div class="modal-footer">
@@ -269,12 +310,13 @@ function openFicha(c){
     <div class="ficha-head">
       <div class="ficha-avatar">${inicial}</div>
       <div class="ficha-head-info">
-        <div class="ficha-name">${esc(c.name)}${c.tag ? ` <span class="cli-tag ${esc(c.tagClass)}">${esc(c.tag)}</span>` : ''}</div>
-        <div class="ficha-contact">${esc(c.phone)}${c.email ? ' · ' + esc(c.email) : ''}</div>
+        <div class="ficha-name">${esc(c.name)}${c.vip ? ' <span class="cli-tag vip">VIP</span>' : ''}${c.tag ? ` <span class="cli-tag ${esc(c.tagClass)}">${esc(c.tag)}</span>` : ''}</div>
+        <div class="ficha-contact">${esc(c.phone)}${c.email ? ' · ' + esc(c.email) : ''}${c.documento ? ' · Doc. ' + esc(c.documento) : ''}</div>
       </div>
       ${c.wa ? `<a href="https://wa.me/${esc(c.wa)}" target="_blank" rel="noopener" class="btn btn-whatsapp btn-sm">WhatsApp</a>` : ''}
     </div>
     ${c.notes ? `<div class="ficha-notes"><strong>Notas:</strong> ${esc(c.notes)}</div>` : ''}
+    ${c.vip ? fichaVip(c) : ''}
     <div class="ficha-stats">
       <div class="ficha-stat"><div class="ficha-stat-val">${c.total}</div><div class="ficha-stat-lbl">Citas</div></div>
       <div class="ficha-stat"><div class="ficha-stat-val">${c.completed}</div><div class="ficha-stat-lbl">Atendidas</div></div>
@@ -286,9 +328,44 @@ function openFicha(c){
   openModal('fichaModal');
 }
 
+// Recuadro VIP de la ficha: cómo reserva y aviso por WhatsApp.
+const URL_RESERVAS = <?= json_encode(urlPublicaBlue() . '/booking.php', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?>;
+const NEGOCIO      = <?= json_encode(datoNegocio('nombre'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
+
+function fichaVip(c){
+  if (!c.documento) {
+    return `<div class="ficha-vip ficha-vip--falta">
+        <div>
+          <span class="ficha-vip-label">Cliente VIP</span>
+          <span class="ficha-vip-ayuda">Falta su documento: sin él no puede reservar como VIP. Edítalo y regístralo.</span>
+        </div>
+      </div>`;
+  }
+  const texto = `Hola ${c.name}, ya eres cliente VIP de ${NEGOCIO}. Al reservar en ${URL_RESERVAS} `
+              + `escribe tu teléfono y tu número de documento: tu cita queda confirmada al instante y sin abono.`;
+  return `<div class="ficha-vip">
+      <div>
+        <span class="ficha-vip-label">Cliente VIP · documento</span>
+        <span class="ficha-vip-codigo">${esc(c.documento)}</span>
+        <span class="ficha-vip-ayuda">Reserva sin abono con su teléfono y este documento.</span>
+      </div>
+      ${c.wa ? `<div class="ficha-vip-acciones"><a class="btn btn-sm btn-whatsapp" target="_blank" rel="noopener" href="https://wa.me/${esc(c.wa)}?text=${encodeURIComponent(texto)}">Avisarle por WhatsApp</a></div>` : ''}
+    </div>`;
+}
+
+// Marcado como VIP, el documento pasa a ser obligatorio.
+function sincronizarDocumentoVip(){
+  const esVip = document.getElementById('cl_vip').checked;
+  document.getElementById('cl_document').required = esVip;
+  document.getElementById('cl_document_nota').textContent = esVip ? '(obligatorio para VIP)' : '(opcional)';
+}
+document.getElementById('cl_vip').addEventListener('change', sincronizarDocumentoVip);
+
 function newClient(){
   document.getElementById('clModalTitle').textContent = 'Nuevo cliente';
-  ['cl_name','cl_phone','cl_email','cl_notes'].forEach(i => document.getElementById(i).value = '');
+  ['cl_name','cl_phone','cl_email','cl_notes','cl_document'].forEach(i => document.getElementById(i).value = '');
+  document.getElementById('cl_vip').checked = false;
+  sincronizarDocumentoVip();
   document.getElementById('cl_id').value = 0;
   openModal('clientModal');
 }
@@ -299,6 +376,9 @@ function editClient(c){
   document.getElementById('cl_phone').value = c.phone;
   document.getElementById('cl_email').value = c.email || '';
   document.getElementById('cl_notes').value = c.notes || '';
+  document.getElementById('cl_document').value = c.document || '';
+  document.getElementById('cl_vip').checked = Number(c.is_vip) === 1;
+  sincronizarDocumentoVip();
   openModal('clientModal');
 }
 document.querySelectorAll('.modal-overlay').forEach(o => {

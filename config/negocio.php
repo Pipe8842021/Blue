@@ -25,6 +25,11 @@ return [
     'facebook'  => '',
     'tiktok'    => '',
 
+    // ── Datos legales (página legal.php); vacíos = «pendiente de publicar» ──
+    'razon_social' => '',
+    'nit'          => '',
+    'permisos'     => '',   // texto libre, un permiso por renglón
+
     // ── Marca y portada ──────────────────────────────────────
     // Todo esto se edita desde el panel (Configuración); aquí solo quedan
     // los valores de fábrica. `logo` es el archivo subido (vacío = por defecto).
@@ -34,10 +39,6 @@ return [
     'hero_destacado'     => 'bienestar',
     'hero_texto'         => 'Descubre una experiencia única de relajación y belleza. Tratamientos personalizados con la más alta tecnología para realzar tu belleza natural.',
     'lema'               => 'Centro especializado en tratamientos estéticos y bienestar. Tu transformación empieza aquí.',
-    'cifra_clientes'     => '2,500+',
-    'cifra_calificacion' => '4.9',
-    'cifra_experiencia'  => '15+',
-    'cifra_tratamientos' => '5,000+',
 
     // ── Política de cancelación ──────────────────────────────
     // El cliente puede cancelar desde su enlace hasta estas horas antes de la

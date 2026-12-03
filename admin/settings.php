@@ -220,7 +220,7 @@ $sections = [
     ],
     'inicio' => [
         'label'    => 'Página de inicio',
-        'desc'     => 'Portada, cifras y pie',
+        'desc'     => 'Portada y pie',
         'icon'     => '<path d="M3 12l2-2 7-7 7 7 2 2"/><path d="M5 10v10a1 1 0 001 1h12a1 1 0 001-1V10"/>',
         'critical' => false,
     ],

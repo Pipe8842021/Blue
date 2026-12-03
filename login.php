@@ -69,19 +69,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <div class="auth-left__content">
 
             <div class="auth-left__logo">
-                <?php if ($logo = imagenLogoNegocio(64, 'marca-logo--login')): echo $logo; else: [$marca1, $marca2] = partesNombreNegocio(); ?>
+                <?php [$marca1, $marca2] = partesNombreNegocio(); ?>
                 <div class="auth-left__logo-emblem">
-                    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <?php if ($sello = selloLogoNegocio()): echo $sello; else: ?><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                         <path d="M12 3C12 3 7 7 7 12C7 14.5 8.5 16.5 10 17.5L12 21L14 17.5C15.5 16.5 17 14.5 17 12C17 7 12 3 12 3Z" fill="#5BC4D0" opacity="0.9"/>
                         <path d="M9 8C9 8 6 10 6 13C6 14.5 6.8 15.8 8 16.5" stroke="#5BC4D0" stroke-width="1.2" stroke-linecap="round" opacity="0.5"/>
                         <path d="M15 8C15 8 18 10 18 13C18 14.5 17.2 15.8 16 16.5" stroke="#5BC4D0" stroke-width="1.2" stroke-linecap="round" opacity="0.5"/>
-                    </svg>
+                    </svg><?php endif; ?>
                 </div>
                 <div class="auth-left__logo-text">
                     <span class="auth-left__logo-blue"><?= e($marca1) ?></span>
                     <span class="auth-left__logo-therapy"><?= e($marca2) ?></span>
                 </div>
-                <?php endif; ?>
+                
             </div>
 
             <h2 class="auth-left__title">

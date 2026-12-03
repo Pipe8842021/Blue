@@ -159,7 +159,7 @@ require_once __DIR__ . '/../includes/admin_layout.php';
 
 <!-- Encabezado del informe impreso -->
 <div class="solo-impresion">
-  <div><?= imagenLogoNegocio(48) ?: '<strong style="font-size:20px">' . e(datoNegocio('nombre')) . '</strong>' ?></div>
+  <div><?= marcaEnLinea(44) ?></div>
   <div style="text-align:right">
     <strong>Informe financiero</strong><br>
     Del <?= e(fechaCorta($fFrom)) ?> al <?= e(fechaCorta($fTo)) ?> · generado el <?= e(fechaCorta(date('Y-m-d'))) ?>

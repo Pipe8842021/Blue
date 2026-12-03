@@ -255,3 +255,37 @@
   font-size: 10px; font-weight: 800; letter-spacing: .02em; text-transform: uppercase;
 }
 #svc_price[readonly] { background: var(--bg-page); color: var(--muted); cursor: not-allowed; }
+
+/* ── Clientes VIP ─────────────────────────────────────────── */
+.cli-tag.vip { background: rgba(200,169,110,.16); color: #8a6d2f; }
+.vip-check {
+  display: flex; gap: 12px; align-items: flex-start;
+  padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius);
+  cursor: pointer; transition: border-color var(--t), background var(--t);
+}
+.vip-check:hover { border-color: var(--gold); }
+.vip-check:has(input:checked) { border-color: var(--gold); background: rgba(200,169,110,.07); }
+.vip-check input { margin-top: 3px; accent-color: var(--gold); width: 16px; height: 16px; flex-shrink: 0; }
+.vip-check strong { display: block; font-size: 14px; color: var(--text); }
+.vip-check span { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+
+.ficha-vip {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  margin: 0 0 18px; padding: 14px 16px;
+  border: 1px solid rgba(200,169,110,.35); border-radius: var(--radius);
+  background: rgba(200,169,110,.07);
+}
+.ficha-vip-label { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8a6d2f; }
+.ficha-vip-codigo {
+  display: block; margin-top: 2px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 20px; font-weight: 700; letter-spacing: 1px; color: var(--text);
+}
+.ficha-vip-ayuda { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); }
+.ficha-vip-acciones { display: flex; gap: 8px; flex-wrap: wrap; }
+.ficha-vip--falta { border-style: dashed; }
+.ficha-vip--falta .ficha-vip-ayuda { color: #8a6d2f; }
+
+/* Documento del cliente en el formulario (lo llena solo el equipo) */
+.cl-opcional { font-weight: 400; color: var(--muted); }
+.cl-ayuda { display: block; margin-top: 6px; font-size: 12px; line-height: 1.5; color: var(--muted); }

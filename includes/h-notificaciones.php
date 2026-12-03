@@ -8,6 +8,7 @@
  * Tipos:
  *   reserva_nueva  · un cliente reservó en línea
  *   pago_aprobado  · Wompi aprobó el abono de una reserva
+ *   reserva_vip    · un cliente VIP reservó (entra confirmada, sin abono)
  *   cita_cancelada · el cliente o el equipo canceló una cita
  *   novedad        · aviso general publicado por un administrador
  *
@@ -68,7 +69,7 @@ function avisarAlEquipo(PDO $db, array $destinatarios, string $tipo, string $tit
 
 /**
  * Avisa al equipo de una reserva nueva o de un abono aprobado.
- * @param string $tipo 'reserva_nueva' o 'pago_aprobado'
+ * @param string $tipo 'reserva_nueva', 'pago_aprobado' o 'reserva_vip'
  */
 function avisarReservaAlEquipo(PDO $db, int $citaId, string $tipo = 'reserva_nueva'): void {
     try {
@@ -79,7 +80,11 @@ function avisarReservaAlEquipo(PDO $db, int $citaId, string $tipo = 'reserva_nue
         $cuerpo    = $cita['cliente_nombre'] . ' · ' . formatDate($cita['date']) . ', ' . formatTime($cita['time_start'])
                    . ($servicios ? ' · ' . $servicios : '')
                    . ($cita['staff_nombre'] ? ' · con ' . $cita['staff_nombre'] : '');
-        $titulo    = $tipo === 'pago_aprobado' ? 'Abono aprobado: cita confirmada' : 'Nueva reserva en línea';
+        $titulo    = match ($tipo) {
+            'pago_aprobado' => 'Abono aprobado: cita confirmada',
+            'reserva_vip'   => 'Reserva VIP: cita confirmada',
+            default         => 'Nueva reserva en línea',
+        };
 
         avisarAlEquipo(
             $db, destinatariosDeCita($db, $cita['staff_id'] ? (int)$cita['staff_id'] : null),

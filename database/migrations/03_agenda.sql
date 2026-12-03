@@ -320,3 +320,16 @@ CREATE TABLE IF NOT EXISTS service_record_supplies (
     CONSTRAINT fk_record_supplies_record FOREIGN KEY (record_id) REFERENCES service_records(id) ON DELETE CASCADE,
     CONSTRAINT fk_record_supplies_supply FOREIGN KEY (supply_id) REFERENCES supplies(id)        ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- Clientes VIP (2026-12-03)
+-- ------------------------------------------------------------
+-- El administrador registra el documento del cliente (solo él lo llena) y lo
+-- marca como VIP; sin documento no puede ser VIP. En la reserva en línea, el
+-- VIP escribe su teléfono + su número de documento: no paga abono y la cita
+-- entra confirmada.
+-- ============================================================
+ALTER TABLE clients
+    ADD COLUMN IF NOT EXISTS document VARCHAR(20) NULL AFTER phone,
+    ADD COLUMN IF NOT EXISTS is_vip   TINYINT(1)  NOT NULL DEFAULT 0 AFTER notes;
+ALTER TABLE clients ADD UNIQUE INDEX IF NOT EXISTS uq_clients_document (document);

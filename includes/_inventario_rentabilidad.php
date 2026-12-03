@@ -13,7 +13,7 @@ $maximoBarras = 8;
 ?>
 
 <div class="solo-impresion">
-  <div><?= imagenLogoNegocio(48) ?: '<strong style="font-size:20px">' . e(datoNegocio('nombre')) . '</strong>' ?></div>
+  <div><?= marcaEnLinea(44) ?></div>
   <div style="text-align:right"><strong>Informe de rentabilidad por servicio</strong><br>
     Del <?= e(fechaCorta($desde)) ?> al <?= e(fechaCorta($hasta)) ?></div>
 </div>

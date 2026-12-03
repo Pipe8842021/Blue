@@ -58,8 +58,9 @@ Cada persona del equipo tiene un color (`users.color`, `#rrggbb`) para reconocer
 ## 3. Tienda de productos
 
 ### Para el cliente
-- `tienda.php`: catálogo, carrito (se conserva en el navegador) y pedido. La página de inicio
-  muestra los productos marcados «Mostrar en inicio» y un enlace «Productos» en el menú.
+- La tienda vive en la **página de inicio** (sección `#tienda`, `includes/_tienda_inicio.php`): catálogo
+  completo, carrito (se conserva en el navegador) y pedido, sin salir de la portada. Los productos
+  «Destacados» salen primero. `tienda.php` solo redirige a `/Blue/#tienda` para no romper enlaces viejos.
 - **Entrega:** solo recoger en el centro. El envío a domicilio queda **pendiente de definir**:
   la base ya tiene `orders.delivery_type` y el servidor siempre guarda `pickup`.
 - `pedido.php?id=…&t=…`: seguimiento con enlace privado (Recibido → Pagado → En preparación →

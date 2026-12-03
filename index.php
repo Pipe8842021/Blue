@@ -1,14 +1,13 @@
 <?php
 require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/includes/session.php';     // token CSRF para el pedido de la tienda
 require_once __DIR__ . '/includes/functions.php';
 require_once __DIR__ . '/includes/h-negocio.php';
-require_once __DIR__ . '/includes/h-productos.php';
+require_once __DIR__ . '/includes/h-pedidos.php';   // tienda: productos, carrito y pedidos
 
 // Servicios destacados y categorías reales (si la BD falla, la home sigue viva)
 $destacados = [];
 $categorias = [];
-$productosInicio = [];   // productos marcados «mostrar en inicio»
-$hayTienda       = false; // ¿hay algún producto activo? (decide si se muestra la sección y el enlace)
 try {
     $db = getDB();
     $destacados = $db->query("
@@ -29,13 +28,9 @@ try {
     // Sin datos no se rompe la página pública: las secciones simplemente no se pintan
 }
 
-// Productos de la tienda (aparte: si aún no se corrió la migración, solo se omite esta sección)
-try {
-    $productosInicio = productosParaTienda($db, true, 3);
-    $hayTienda       = (int)$db->query('SELECT COUNT(*) FROM products WHERE active = 1')->fetchColumn() > 0;
-} catch (Throwable $e) {
-    $productosInicio = [];
-}
+// Tienda completa dentro de la portada (sin productos activos no se muestra ni la sección ni el enlace)
+$tienda    = datosTiendaPublica();
+$hayTienda = $tienda['productos'] !== [];
 
 // Cargar imágenes de la galería desde carpeta
 $gallery_dir    = __DIR__ . '/assets/img/gallery/';
@@ -73,6 +68,10 @@ $placeholders = [
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <?php if ($hayTienda): ?>
+  <link rel="stylesheet" href="/Blue/assets/css/tienda.css?v=<?= @filemtime(__DIR__ . '/assets/css/tienda.css') ?>">
+  <meta name="csrf-token" content="<?= e(csrfToken()) ?>">
+  <?php endif; ?>
 
   <style>
 /* ─── Variables ─── */
@@ -267,12 +266,8 @@ nav {
 }
 .featured-head p { font-size: 14px; color: var(--muted); }
 
-/* Productos de la tienda (reutilizan las tarjetas de servicios destacados) */
+/* Tienda (catálogo y carrito: assets/css/tienda.css, includes/_tienda_inicio.php) */
 .productos { background: #fff; padding: 90px 40px; text-align: center; }
-.productos .featured-grid { margin-top: 0; }
-a.featured-card { color: inherit; text-decoration: none; }
-.featured-tag.featured-tag--agotado { color: #d64545; }
-.featured-cta { font-size: 12.5px; font-weight: 600; color: var(--teal); }
 .featured-grid {
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px;
   max-width: 1100px; margin: 0 auto 44px; text-align: left;
@@ -426,8 +421,10 @@ a.featured-card { color: inherit; text-decoration: none; }
 ──────────────────────────────────────── */
 footer { background: var(--dark); color: rgba(255,255,255,0.7); padding: 60px 40px 30px; }
 .footer-grid {
-  display: grid; grid-template-columns: 2fr 1fr 1fr 1.5fr; gap: 40px; margin-bottom: 40px;
+  display: grid; grid-template-columns: 1.6fr 1fr 1fr 1.2fr 1.5fr; gap: 40px; margin-bottom: 40px;
 }
+/* En el pie oscuro la segunda línea del logo va clara (antes salía negra sobre negro). */
+footer .nav-logo-text span:last-child { color: rgba(255,255,255,0.75); }
 .footer-brand p { font-size: 13px; line-height: 1.7; color: rgba(255,255,255,0.5); max-width: 220px; }
 .footer-col h4 {
   font-size: 13px; font-weight: 600; color: rgba(200,169,110,0.9);
@@ -462,6 +459,7 @@ footer { background: var(--dark); color: rgba(255,255,255,0.7); padding: 60px 40
 @media (max-width: 600px) {
   .stats             { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 40px 16px; }
   .stat              { padding: 16px 8px; }
+  .stat:nth-child(2n) { border-right: none; }   /* en 2 columnas, sin línea en el borde */
   .services-grid     { grid-template-columns: 1fr 1fr; }
   .testimonials-grid { grid-template-columns: 1fr; }
   .footer-grid       { grid-template-columns: 1fr; }
@@ -475,21 +473,21 @@ footer { background: var(--dark); color: rgba(255,255,255,0.7); padding: 60px 40
 <!-- ════════════════ NAVBAR ════════════════ -->
 <nav id="navbar">
   <div class="nav-logo">
-    <?php if ($logo = imagenLogoNegocio(46)): echo $logo; else: [$marca1, $marca2] = partesNombreNegocio(); ?>
+    <?php [$marca1, $marca2] = partesNombreNegocio(); ?>
     <div class="nav-logo-circle">
-      <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5S13.38 11.5 12 11.5z"/></svg>
+      <?php if ($sello = selloLogoNegocio()): echo $sello; else: ?><svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5S13.38 11.5 12 11.5z"/></svg><?php endif; ?>
     </div>
     <div class="nav-logo-text">
       <span><?= e($marca1) ?></span>
       <span><?= e(mb_strtoupper($marca2)) ?></span>
     </div>
-    <?php endif; ?>
+    
   </div>
 
   <div class="nav-links">
     <a href="#inicio">Inicio</a>
     <a href="#servicios">Servicios</a>
-    <?php if ($hayTienda): ?><a href="/Blue/tienda.php">Productos</a><?php endif; ?>
+    <?php if ($hayTienda): ?><a href="#tienda">Tienda</a><?php endif; ?>
     <a href="#agendar">Agendar Cita</a>
     <a href="#contacto">Contacto</a>
   </div>
@@ -536,27 +534,20 @@ footer { background: var(--dark); color: rgba(255,255,255,0.7); padding: 60px 40
 
 
 <?php
-// Cifras de la portada (Configuración → Página de inicio). Las vacías no se muestran.
-$cifras = array_filter([
-    'cifra_clientes'     => ['Clientes Felices', '<path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/>'],
-    'cifra_calificacion' => ['Calificación', '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>'],
-    'cifra_experiencia'  => ['Años de Experiencia', '<circle cx="12" cy="8" r="6"/><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"/>'],
-    'cifra_tratamientos' => ['Tratamientos Realizados', '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>'],
-], fn($clave) => datoNegocio($clave) !== '', ARRAY_FILTER_USE_KEY);
+// Franja de datos: sale del sistema (catálogo y reglas), no de cifras escritas a mano.
+$datosPortada = datosDePortada();
 ?>
-<?php if ($cifras): ?>
-<section class="stats">
-  <?php foreach ($cifras as $clave => [$etiqueta, $icono]): $valor = datoNegocio($clave); $mas = str_ends_with($valor, '+'); ?>
+<section class="stats" aria-label="Lo que ofrecemos">
+  <?php foreach ($datosPortada as $dato): ?>
   <div class="stat">
     <div class="stat-icon">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><?= $icono ?></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><?= $dato['icono'] ?></svg>
     </div>
-    <div class="stat-num"><?= e($mas ? substr($valor, 0, -1) : $valor) ?><?php if ($mas): ?><span style="font-size:22px">+</span><?php endif; ?></div>
-    <div class="stat-label"><?= e($etiqueta) ?></div>
+    <div class="stat-num"><?= e($dato['valor']) ?></div>
+    <div class="stat-label"><?= e($dato['etiqueta']) ?></div>
   </div>
   <?php endforeach; ?>
 </section>
-<?php endif; ?>
 
 
 <!-- ════════════════ STATS ════════════════ -->
@@ -623,44 +614,8 @@ $cifras = array_filter([
 </section>
 
 
-<!-- ════════════════ PRODUCTOS ════════════════ -->
-<?php if ($hayTienda): ?>
-<section class="productos" id="productos">
-  <div class="section-badge">Nuestros Productos</div>
-  <h2 class="section-title">Cuida tu piel <span class="accent">en casa</span></h2>
-  <p class="section-sub">Productos elegidos por nuestro equipo. Arma tu pedido en línea y recógelo en el centro cuando esté listo.</p>
-
-  <?php if ($productosInicio): ?>
-    <div class="featured-grid">
-      <?php foreach ($productosInicio as $p): $img = urlImagenProducto($p['image'] ?? null); ?>
-        <a class="featured-card" href="/Blue/tienda.php#producto-<?= (int)$p['id'] ?>">
-          <div class="featured-img">
-            <?php if ($img): ?>
-              <img src="<?= htmlspecialchars($img, ENT_QUOTES, 'UTF-8') ?>" alt="<?= htmlspecialchars($p['name'], ENT_QUOTES, 'UTF-8') ?>" loading="lazy">
-            <?php endif; ?>
-            <?php if ($p['agotado']): ?><span class="featured-tag featured-tag--agotado">Agotado</span><?php endif; ?>
-          </div>
-          <div class="featured-body">
-            <h4><?= htmlspecialchars($p['name'], ENT_QUOTES, 'UTF-8') ?></h4>
-            <?php if (!empty($p['description'])): ?>
-              <p><?= htmlspecialchars($p['description'], ENT_QUOTES, 'UTF-8') ?></p>
-            <?php endif; ?>
-            <div class="featured-foot">
-              <span class="featured-price"><?= formatPrice($p['price']) ?></span>
-              <span class="featured-cta"><?= $p['agotado'] ? 'Ver en la tienda' : 'Agregar al pedido →' ?></span>
-            </div>
-          </div>
-        </a>
-      <?php endforeach; ?>
-    </div>
-  <?php endif; ?>
-
-  <a href="/Blue/tienda.php" class="btn-link">
-    Ver toda la tienda
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
-  </a>
-</section>
-<?php endif; ?>
+<!-- ════════════════ TIENDA ════════════════ -->
+<?php if ($hayTienda) require __DIR__ . '/includes/_tienda_inicio.php'; ?>
 
 
 <!-- ════════════════ CTA ════════════════ -->
@@ -763,17 +718,13 @@ $cifras = array_filter([
   <div class="footer-grid">
     <div class="footer-brand">
       <div class="nav-logo" style="margin-bottom:16px">
-        <?php if ($logo = imagenLogoNegocio(56)): ?>
-          <span style="display:inline-block;background:#fff;border-radius:12px;padding:8px 12px"><?= $logo ?></span>
-        <?php else: [$marca1, $marca2] = partesNombreNegocio(); ?>
         <div class="nav-logo-circle">
-          <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5S13.38 11.5 12 11.5z"/></svg>
+          <?php if ($sello = selloLogoNegocio()): echo $sello; else: ?><svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5S13.38 11.5 12 11.5z"/></svg><?php endif; ?>
         </div>
         <div class="nav-logo-text">
           <span><?= e($marca1) ?></span>
           <span><?= e(mb_strtoupper($marca2)) ?></span>
         </div>
-        <?php endif; ?>
       </div>
       <p><?= e(datoNegocio('lema')) ?></p>
       <?php if ($redes = redesDelNegocio()): ?>
@@ -800,6 +751,17 @@ $cifras = array_filter([
         <li><a href="#servicios">Tratamiento Spa</a></li>
         <li><a href="#servicios">Depilación Láser</a></li>
         <li><a href="#servicios">Terapias Biológicas</a></li>
+      </ul>
+    </div>
+    <div class="footer-col" role="navigation" aria-labelledby="footer-legal"><!-- no <nav>: el sitio estiliza «nav» como la barra superior -->
+      <h4 id="footer-legal">Legal</h4>
+      <ul>
+        <li><a href="/Blue/legal.php#privacidad">Política de privacidad</a></li>
+        <li><a href="/Blue/legal.php#datos">Tratamiento de datos</a></li>
+        <li><a href="/Blue/legal.php#terminos">Términos y condiciones</a></li>
+        <li><a href="/Blue/legal.php#cancelaciones">Cancelaciones y devoluciones</a></li>
+        <li><a href="/Blue/legal.php#cookies">Política de cookies</a></li>
+        <li><a href="/Blue/legal.php#aviso">Aviso legal</a></li>
       </ul>
     </div>
     <div class="footer-col footer-contact">

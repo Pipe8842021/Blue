@@ -65,7 +65,7 @@ $fechaLarga = formatDate($cita['date']);
 <body>
   <div class="sheet">
     <div class="head">
-      <div class="brand"><?php if ($logo = imagenLogoNegocio(48)): echo $logo; else: [$marca1, $marca2] = partesNombreNegocio(); ?><b><?= e($marca1) ?></b> <span><?= e($marca2) ?></span><?php endif; ?></div>
+      <div class="brand"><?= marcaEnLinea(44) ?></div>
       <div class="doc-id">Comprobante de cita<strong>#<?= (int)$cita['id'] ?></strong></div>
     </div>
 

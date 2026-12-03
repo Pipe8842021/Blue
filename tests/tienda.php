@@ -498,6 +498,56 @@ if ($secretoEventos === '') {
     comprobar('Una referencia de pedido que no existe se ignora sin error', $codigo === 200 && ($json['ignorado'] ?? false) === true);
 }
 
+seccion('10. La tienda vive en la página de inicio (HTTP)');
+
+/** GET/POST con cookies y sin seguir redirecciones: [código, cuerpo, Location]. */
+function pedirHttp(string $url, string $cookies, ?string $cuerpo = null, array $cabeceras = []): array {
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30, CURLOPT_HEADER => true,
+        CURLOPT_FOLLOWLOCATION => false, CURLOPT_COOKIEJAR => $cookies, CURLOPT_COOKIEFILE => $cookies,
+        CURLOPT_HTTPHEADER => $cabeceras]);
+    if ($cuerpo !== null) { curl_setopt($ch, CURLOPT_POST, true); curl_setopt($ch, CURLOPT_POSTFIELDS, $cuerpo); }
+    $todo   = (string)curl_exec($ch);
+    $codigo = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $corte  = (int)curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+    preg_match('/^Location:\s*(\S+)/mi', substr($todo, 0, $corte), $m);
+    return [$codigo, substr($todo, $corte), $m[1] ?? ''];
+}
+
+if (!$apacheResponde) {
+    echo "  (se omite: Apache no responde en http://localhost/Blue)\n";
+} else {
+    $cookiesInicio = tempnam(sys_get_temp_dir(), 'blue');
+    [$codigo, $inicio] = pedirHttp('http://localhost/Blue/index.php', $cookiesInicio);
+    comprobar('La portada responde', $codigo === 200, "HTTP {$codigo}");
+    comprobar('Tiene la sección de la tienda con su carrito', str_contains($inicio, 'id="tienda"')
+        && str_contains($inicio, 'window.BLUE_TIENDA') && str_contains($inicio, 'id="cart-panel"') && str_contains($inicio, '/assets/js/tienda.js'));
+    comprobar('Muestra todos los productos activos, no solo los destacados',
+        str_contains($inicio, 'id="producto-' . $libre . '"') && str_contains($inicio, 'id="producto-' . $pocos . '"')
+        && str_contains($inicio, 'id="producto-' . $agotado . '"'));
+    comprobar('No muestra los productos inactivos', !str_contains($inicio, 'id="producto-' . $inactivo . '"'));
+    comprobar('El menú lleva a la sección, no a otra página',
+        str_contains($inicio, 'href="#tienda"') && !str_contains($inicio, 'href="/Blue/tienda.php'));
+
+    // Sin token CSRF (o con una sesión recién creada) el pedido se rechaza.
+    [$codigo] = pedirHttp('http://localhost/Blue/api/pedido_crear.php', tempnam(sys_get_temp_dir(), 'blue'),
+        json_encode(entradaDePedido([$libre => 1])), ['Content-Type: application/json', 'X-CSRF-Token: ']);
+    comprobar('Un pedido sin token CSRF se rechaza (403)', $codigo === 403, "HTTP {$codigo}");
+
+    // El pedido se envía desde la portada con el token de su propia sesión.
+    preg_match('/name="csrf-token" content="([^"]+)"/', $inicio, $m);
+    $telInicio = telefonoDePrueba();
+    [$codigo, $resp] = pedirHttp('http://localhost/Blue/api/pedido_crear.php', $cookiesInicio,
+        json_encode(entradaDePedido([$libre => 1], ['phone' => $telInicio, 'email' => ''])),
+        ['Content-Type: application/json', 'X-CSRF-Token: ' . ($m[1] ?? '')]);
+    $datosPedido = json_decode($resp, true) ?: [];
+    comprobar('Se puede hacer un pedido desde la portada', $codigo === 200 && !empty($datosPedido['order_id']), "HTTP {$codigo}");
+
+    [$codigo, , $destino] = pedirHttp('http://localhost/Blue/tienda.php', $cookiesInicio);
+    comprobar('tienda.php lleva a la sección de la portada', in_array($codigo, [301, 302], true) && $destino === '/Blue/#tienda',
+        "HTTP {$codigo} → {$destino}");
+}
+
 echo "\n" . str_repeat('═', 60) . "\n";
 printf("Resultado: \033[32m%d correctas\033[0m · \033[31m%d fallas\033[0m · \033[33m%d omitidas\033[0m\n",
     $resultado['ok'], $resultado['falla'], $resultado['omitida']);

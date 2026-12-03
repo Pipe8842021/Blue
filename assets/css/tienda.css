@@ -266,3 +266,25 @@ body.tienda-page {
   .prd-card, .prd-img img, .cart-panel, .cart-overlay, .cart-fab { transition: none; }
   .prd-card.is-target { animation: none; }
 }
+
+/* ── Tienda dentro de la portada (index.php → includes/_tienda_inicio.php) ── */
+.tienda-inicio .section-sub { margin-bottom: 22px; }
+.tienda-inicio .t-hero-pickup { margin-top: 0; background: var(--t-teal-soft); }
+/* Con pocos productos la cuadrícula queda centrada, no pegada a la izquierda. */
+.tienda-inicio .t-grid {
+  max-width: 1120px; margin: 40px auto 0; text-align: left;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 280px)); justify-content: center;
+}
+/* La sección centra sus títulos; el panel del pedido va alineado a la izquierda. */
+.tienda-inicio .cart-panel { text-align: left; }
+/* El menú fijo de la portada va en z-index 100: el carrito tiene que quedar encima. */
+.tienda-inicio .cart-overlay { z-index: 110; }
+.tienda-inicio .cart-panel   { z-index: 120; }
+/* En la portada el botón «Mi pedido» aparece al agregar el primer producto. */
+.tienda-inicio .cart-fab { transition: opacity var(--t-ease), transform var(--t-ease), box-shadow var(--t-ease), visibility var(--t-ease); }
+.tienda-inicio .cart-fab.is-empty { opacity: 0; visibility: hidden; transform: translateY(16px); pointer-events: none; }
+@media (max-width: 640px) {
+  .tienda-inicio { padding-left: 16px; padding-right: 16px; }
+  .tienda-inicio .t-grid { margin-top: 28px; grid-template-columns: 1fr 1fr; }
+  .tienda-inicio .prd-card:only-child { grid-column: 1 / -1; justify-self: center; width: min(100%, 240px); }
+}

@@ -12,6 +12,8 @@
 require_once __DIR__ . '/h-agendas.php';
 // Duración de «Otro servicio» (config/negocio.php).
 require_once __DIR__ . '/h-negocio.php';
+// Clientes VIP: teléfono + documento (reservan sin abono y entran confirmados).
+require_once __DIR__ . '/h-vip.php';
 
 // Largo máximo de la descripción de «Otro servicio» (= appointments.other_service).
 const OTRO_SERVICIO_MAX_CARACTERES = 300;
@@ -36,6 +38,8 @@ function validarDatosReserva(array $in): array {
         'email_reminder' => !empty($in['email_reminder']),
         // Profesional elegida en el wizard; 0 = «cualquiera disponible».
         'staff_id'   => max(0, (int)($in['staff_id'] ?? 0)),
+        // Documento VIP opcional; api/book.php verifica que sea del dueño del teléfono.
+        'documento_vip' => normalizarDocumento((string)($in['documento_vip'] ?? '')),
     ];
 
     // Se valida el formato y se sale ANTES de tocar DateTime: un valor que no
@@ -52,6 +56,7 @@ function validarDatosReserva(array $in): array {
     if ($d['name'] === '')                                                     $errores[] = 'El nombre es requerido.';
     if ($d['phone'] === '')                                                    $errores[] = 'El teléfono es requerido.';
     if ($d['email'] !== '' && !filter_var($d['email'], FILTER_VALIDATE_EMAIL)) $errores[] = 'El correo no es válido.';
+    if ($d['documento_vip'] !== '' && !documentoTieneFormato($d['documento_vip'])) $errores[] = 'El número de documento no es válido.';
 
     // Sin correo no hay a dónde avisar, sin importar lo que haya marcado el checkbox.
     if ($d['email'] === '') $d['email_reminder'] = false;
@@ -95,6 +100,8 @@ function reservaEsSinCosto(PDO $db, array $datos): bool {
 
 /**
  * Crea la cita en estado 'pending' junto con su cliente y sus servicios.
+ * Con $d['cliente_vip_id'] (lo pone api/book.php tras verificar teléfono + documento,
+ * nunca llega del navegador) la cita es de ese cliente y entra 'confirmed'.
  *
  * El horario queda bloqueado apenas termina la transacción, así que este es
  * también el mecanismo que "aparta" el cupo mientras el cliente paga.
@@ -167,14 +174,28 @@ function crearReservaPendiente(PDO $db, array $d): array {
         // Sin servicios, `$d['services']` va vacío y puede atender cualquier profesional con horario.
 
         // ── Crear o encontrar cliente (por teléfono) ─────────────
-        $buscarCliente = $db->prepare('SELECT id FROM clients WHERE phone = ? LIMIT 1');
-        $buscarCliente->execute([$d['phone']]);
-        $clientId = $buscarCliente->fetchColumn();
+        // Un VIP ya viene identificado por api/book.php (teléfono + documento):
+        // se usa su ficha aunque haya escrito el teléfono en otro formato.
+        $clienteVipId = (int)($d['cliente_vip_id'] ?? 0);
+        if ($clienteVipId > 0) {
+            $clientId = $clienteVipId;
+        } else {
+            $buscarCliente = $db->prepare('SELECT id FROM clients WHERE phone = ? LIMIT 1');
+            $buscarCliente->execute([$d['phone']]);
+            $clientId = $buscarCliente->fetchColumn();
+        }
+        // El VIP no paga abono: su cita entra confirmada. Las demás esperan pago o al equipo.
+        $estado = $clienteVipId > 0 ? 'confirmed' : 'pending';
 
         if (!$clientId) {
             $db->prepare('INSERT INTO clients (name, email, phone) VALUES (?, ?, ?)')
                ->execute([$d['name'], $d['email'] ?: null, $d['phone']]);
             $clientId = (int)$db->lastInsertId();
+        } elseif ($clienteVipId > 0) {
+            // La ficha del VIP la lleva el equipo: si otra persona usa sus datos,
+            // no se le cambia el nombre ni el correo. Solo se completa el correo si faltaba.
+            $db->prepare('UPDATE clients SET email = COALESCE(email, ?) WHERE id = ?')
+               ->execute([$d['email'] ?: null, $clientId]);
         } else {
             $db->prepare('UPDATE clients SET name = ?, email = COALESCE(?, email) WHERE id = ?')
                ->execute([$d['name'], $d['email'] ?: null, $clientId]);
@@ -184,7 +205,7 @@ function crearReservaPendiente(PDO $db, array $d): array {
         $db->prepare(
             "INSERT INTO appointments
                 (client_id, staff_id, date, time_start, time_end, total_duration, status, email_reminder, notes, other_service)
-             VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)"
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         )->execute([
             $clientId,
             $staffId,
@@ -192,6 +213,7 @@ function crearReservaPendiente(PDO $db, array $d): array {
             $d['time_start'] . ':00',
             $horaFin . ':00',
             $totalMin,
+            $estado,
             $d['email_reminder'] ? 1 : 0,
             $d['note'] ?: null,
             $otroServicio !== '' ? $otroServicio : null,
@@ -216,6 +238,7 @@ function crearReservaPendiente(PDO $db, array $d): array {
             'es_valoracion'  => $esValoracion,
             'staff_id'       => $staffId,
             'time_end'       => $horaFin,
+            'status'         => $estado,
         ];
 
     } catch (Exception $e) {

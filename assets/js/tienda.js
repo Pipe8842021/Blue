@@ -1,7 +1,7 @@
 /* ============================================================
    BLUE THERAPY — Tienda: carrito y envío del pedido
    ------------------------------------------------------------
-   El catálogo llega de tienda.php en window.BLUE_TIENDA. Aquí solo se
+   El catálogo llega de la portada (includes/_tienda_inicio.php) en window.BLUE_TIENDA. Aquí solo se
    decide QUÉ se pide (producto y cantidad): los precios y el total los
    vuelve a calcular el servidor (api/pedido_crear.php) con la base de datos.
    ============================================================ */
@@ -280,7 +280,7 @@ $('f-correo').addEventListener('input', actualizarAvisoCorreo);
 pintarTodo();
 actualizarAvisoCorreo();
 
-// Un enlace como /tienda.php#producto-3 (desde la página de inicio) resalta ese producto.
+// Un enlace como /Blue/#producto-3 resalta ese producto.
 if (/^#producto-\d+$/.test(window.location.hash)) {
   const destino = document.getElementById(window.location.hash.slice(1));
   if (destino) {

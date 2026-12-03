@@ -1,0 +1,135 @@
+/* ============================================================
+   legal.css — Página pública de información legal (legal.php).
+   Mismo mundo del sitio: Playfair en títulos, DM Sans en texto,
+   turquesa de marca. Lectura cómoda: renglón de ~68 caracteres.
+   ============================================================ */
+
+:root {
+  --teal:       #5bc4d0;
+  --teal-tinta: #1c7068;   /* enlaces y acentos con contraste AA sobre blanco */
+  --teal-suave: #e6f7f5;
+  --dark:       #1a1a1a;
+  --texto:      #2b2f33;
+  --texto-2:    #5c656d;
+  --borde:      #e4e8eb;
+  --fondo:      #fbfcfc;
+  --radio:      12px;
+  --t:          .22s ease;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 96px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0; background: var(--fondo); color: var(--texto);
+  font-family: 'DM Sans', system-ui, sans-serif; font-size: 16px; line-height: 1.7;
+}
+::selection { background: rgba(91,196,208,.3); }
+a { color: var(--teal-tinta); text-underline-offset: 3px; }
+a:hover { color: var(--dark); }
+:focus-visible { outline: 2px solid var(--teal-tinta); outline-offset: 3px; border-radius: 4px; }
+
+.lg-saltar { position: absolute; left: 16px; top: -60px; padding: 10px 14px; background: var(--dark); color: #fff; border-radius: 8px; z-index: 20; }
+.lg-saltar:focus { top: 12px; }
+
+/* ── Barra superior ── */
+.lg-barra {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  height: 72px; padding: 0 40px;
+  background: rgba(255,255,255,.96); border-bottom: 1px solid var(--borde);
+}
+.lg-marca { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+.lg-marca-sello { display: flex; align-items: center; justify-content: center; width: 42px; height: 42px; border-radius: 50%; background: var(--dark); }
+.lg-marca-sello svg { width: 22px; height: 22px; fill: var(--teal); }
+.lg-marca-texto { display: flex; flex-direction: column; line-height: 1.1; }
+.lg-marca-texto span:first-child { font-family: 'Playfair Display', serif; font-style: italic; font-size: 18px; color: var(--teal-tinta); }
+.lg-marca-texto span:last-child { font-size: 9px; letter-spacing: 3px; text-transform: uppercase; color: var(--dark); }
+.lg-volver {
+  display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; min-height: 44px;
+  border: 1px solid var(--borde); border-radius: 999px; background: #fff;
+  font-size: 14px; font-weight: 600; color: var(--dark); text-decoration: none; transition: border-color var(--t), color var(--t);
+}
+.lg-volver:hover { border-color: var(--teal-tinta); color: var(--teal-tinta); }
+.lg-volver svg { width: 16px; height: 16px; }
+
+/* ── Encabezado ── */
+.lg-cabecera {
+  padding: 64px 40px 48px;
+  background: linear-gradient(135deg, #d4f0ec 0%, #f5eef3 70%, #fbfcfc 100%);
+  border-bottom: 1px solid var(--borde);
+}
+.lg-cabecera h1, .lg-cabecera p { max-width: 1000px; margin-left: auto; margin-right: auto; }
+.lg-cabecera h1 { margin-top: 0; margin-bottom: 12px; font-family: 'Playfair Display', serif; font-size: 44px; line-height: 1.15; color: var(--dark); text-wrap: balance; }
+.lg-cabecera p { margin-top: 0; margin-bottom: 0; font-size: 17px; color: var(--texto-2); }
+
+/* ── Cuerpo: índice + documentos ── */
+.lg-cuerpo {
+  display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 56px;
+  max-width: 1080px; margin: 0 auto; padding: 48px 40px 80px;
+}
+.lg-indice { position: sticky; top: 104px; align-self: start; }
+.lg-indice-titulo { margin: 0 0 10px; font-size: 13px; font-weight: 700; color: var(--dark); }
+.lg-indice ol { margin: 0; padding: 0; list-style: none; border-left: 1px solid var(--borde); }
+.lg-indice a {
+  display: block; margin-left: -1px; padding: 7px 0 7px 16px; border-left: 2px solid transparent;
+  font-size: 14px; line-height: 1.4; color: var(--texto-2); text-decoration: none; transition: color var(--t), border-color var(--t);
+}
+.lg-indice a:hover { color: var(--dark); }
+.lg-indice a[aria-current] { border-left-color: var(--teal-tinta); color: var(--teal-tinta); font-weight: 600; }
+
+.lg-documentos { max-width: 68ch; }
+.lg-documentos:focus { outline: none; }
+.lg-doc + .lg-doc { margin-top: 56px; padding-top: 48px; border-top: 1px solid var(--borde); }
+.lg-doc h2 { margin: 0 0 16px; font-family: 'Playfair Display', serif; font-size: 28px; line-height: 1.25; color: var(--dark); text-wrap: balance; }
+.lg-doc h3 { margin: 28px 0 6px; font-size: 16px; font-weight: 700; color: var(--dark); }
+.lg-doc p { margin: 0 0 14px; }
+.lg-doc ul { margin: 0 0 14px; padding-left: 20px; }
+.lg-doc li { margin-bottom: 10px; }
+.lg-doc li::marker { color: var(--teal-tinta); }
+.lg-doc strong { color: var(--dark); }
+.lg-doc code { font-size: 14px; padding: 2px 6px; border-radius: 6px; background: var(--teal-suave); color: var(--teal-tinta); }
+
+.lg-ficha { margin: 0 0 20px; border: 1px solid var(--borde); border-radius: var(--radio); background: #fff; }
+.lg-ficha > div { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 16px; padding: 12px 18px; }
+.lg-ficha > div + div { border-top: 1px solid var(--borde); }
+.lg-ficha dt { font-size: 14px; color: var(--texto-2); }
+.lg-ficha dd { margin: 0; font-weight: 600; color: var(--dark); overflow-wrap: anywhere; }
+
+.lg-tabla { margin: 0 0 16px; border: 1px solid var(--borde); border-radius: var(--radio); background: #fff; overflow-x: auto; }
+.lg-tabla table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.lg-tabla th, .lg-tabla td { padding: 12px 16px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--borde); }
+.lg-tabla tr:last-child > * { border-bottom: 0; }
+.lg-tabla thead th { font-size: 13px; color: var(--texto-2); background: var(--fondo); }
+.lg-tabla tbody th { font-weight: 600; color: var(--dark); white-space: nowrap; }
+
+.lg-pendiente { font-weight: 500; font-style: italic; color: var(--texto-2); }
+.lg-estado {
+  display: inline-block; padding: 4px 12px; border-radius: 999px;
+  background: #f5ecd9; color: #7a5a14; font-size: 13px; font-weight: 600;
+}
+
+/* ── Pie ── */
+.lg-pie {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px;
+  padding: 28px 40px; background: var(--dark); color: rgba(255,255,255,.6); font-size: 13px;
+}
+.lg-pie p { margin: 0; }
+.lg-pie a { color: #9ee0e8; }
+.lg-pie a:hover { color: #fff; }
+
+@media (max-width: 860px) {
+  .lg-cuerpo { grid-template-columns: minmax(0, 1fr); gap: 32px; padding: 32px 16px 64px; }
+  .lg-indice { position: static; padding: 18px 20px; border: 1px solid var(--borde); border-radius: var(--radio); background: #fff; }
+  .lg-indice ol { border-left: 0; }
+  .lg-indice a { margin-left: 0; padding: 6px 0; border-left: 0; }
+  .lg-barra { padding: 0 16px; }
+  .lg-cabecera { padding: 40px 16px 32px; }
+  .lg-cabecera h1 { font-size: 34px; }
+  .lg-pie { padding: 24px 16px; }
+}
+@media (max-width: 560px) {
+  .lg-ficha > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .lg-doc h2 { font-size: 24px; }
+  .lg-volver { padding: 9px 12px; }
+}

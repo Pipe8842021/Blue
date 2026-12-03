@@ -3,7 +3,7 @@
  * h-productos.php — Catálogo de productos de la tienda.
  * Responsable: Felipe (módulo Tienda).
  *
- * Lo usan el panel (admin/products.php), la tienda pública (tienda.php) y la
+ * Lo usan el panel (admin/products.php), la tienda de la portada (index.php) y la
  * página de inicio. Los pedidos y sus pagos viven en h-pedidos.php.
  *
  * `products.stock`:
@@ -156,7 +156,7 @@ function alternarProductoActivo(PDO $db, int $id): void {
     $db->prepare('UPDATE products SET active = 1 - active WHERE id = ?')->execute([$id]);
 }
 
-/** Marca o quita «destacado» (los destacados salen en la página de inicio). */
+/** Marca o quita «destacado» (los destacados salen primero en la tienda de la portada). */
 function alternarProductoDestacado(PDO $db, int $id): void {
     $db->prepare('UPDATE products SET featured = 1 - featured WHERE id = ?')->execute([$id]);
 }

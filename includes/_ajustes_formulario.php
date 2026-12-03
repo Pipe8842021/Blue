@@ -6,21 +6,21 @@
  */
 $cabeceras = [
     'negocio' => ['Datos del negocio', 'Es lo que ven tus clientes en el sitio, en la reserva y en los correos.'],
-    'inicio'  => ['Página de inicio', 'Los textos y cifras de la portada de tu sitio.'],
+    'inicio'  => ['Página de inicio', 'Los textos de la portada y del pie de tu sitio. La franja de datos se arma sola con tu catálogo y tus reglas.'],
     'reglas'  => ['Reservas y tienda', 'Los tiempos con los que se comportan la agenda y los pedidos.'],
 ];
 $bloques = [
     'negocio' => ['Contacto'       => ['nombre', 'telefono', 'correo', 'direccion', 'horario'],
-                  'Redes sociales' => ['instagram', 'facebook', 'tiktok']],
+                  'Redes sociales' => ['instagram', 'facebook', 'tiktok'],
+                  'Datos legales'  => ['razon_social', 'nit', 'permisos']],
     'inicio'  => ['Portada'        => ['hero_etiqueta', 'hero_titulo', 'hero_destacado', 'hero_texto'],
-                  'Cifras'         => ['cifra_clientes', 'cifra_calificacion', 'cifra_experiencia', 'cifra_tratamientos'],
                   'Pie de página'  => ['lema']],
     'reglas'  => ['Reservas'       => ['horas_minimas_cancelacion', 'otro_servicio_minutos'],
                   'Tienda'         => ['horas_pedido_sin_pago']],
 ];
 $campos       = camposAjustes()[$tab];
 $conBorrador  = is_array($borrador) && ($borrador['grupo'] ?? '') === $tab;
-$anchos       = ['nombre', 'direccion', 'horario', 'hero_titulo', 'hero_texto', 'lema', 'horas_pedido_sin_pago'];
+$anchos       = ['nombre', 'direccion', 'horario', 'razon_social', 'permisos', 'hero_titulo', 'hero_texto', 'lema', 'horas_pedido_sin_pago'];
 $tiposDeInput = ['correo' => 'email', 'telefono' => 'tel', 'enlace' => 'url', 'entero' => 'number'];
 ?>
 <div class="settings-panel-head">
@@ -46,7 +46,7 @@ $tiposDeInput = ['correo' => 'email', 'telefono' => 'tel', 'enlace' => 'url', 'e
             <div class="form-field <?= in_array($clave, $anchos, true) ? 'full' : '' ?>">
               <label for="<?= $id ?>"><?= e($c['etiqueta']) ?><?= empty($c['requerido']) ? ' <small>(opcional)</small>' : '' ?></label>
               <?php if ($c['tipo'] === 'parrafo'): ?>
-                <textarea id="<?= $id ?>" name="<?= e($clave) ?>" class="form-control <?= $error ? 'is-invalid' : '' ?>" rows="3"
+                <textarea id="<?= $id ?>" name="<?= e($clave) ?>" class="form-control <?= $error ? 'is-invalid' : '' ?>" rows="<?= $c['max'] > 500 ? 6 : 3 ?>"
                           maxlength="<?= (int)$c['max'] ?>" <?= $describe ? 'aria-describedby="' . $describe . '"' : '' ?>><?= e($valor) ?></textarea>
               <?php else: ?>
                 <input id="<?= $id ?>" name="<?= e($clave) ?>" type="<?= $tiposDeInput[$c['tipo']] ?? 'text' ?>"

@@ -114,7 +114,7 @@ if (http("{$url}/login.php", tempnam(sys_get_temp_dir(), 'blue'))[0] === 0) {
     $resultado['omitida']++;
     echo "  Apache no responde: se omiten las pruebas por HTTP\n";
 } else {
-    foreach (['booking.php', 'tienda.php', 'login.php', 'pedido.php'] as $pagina) {
+    foreach (['booking.php', 'login.php', 'pedido.php'] as $pagina) {   // tienda.php ya solo redirige a la portada
         [, $html] = http("{$url}/{$pagina}", tempnam(sys_get_temp_dir(), 'blue'));
         comprobar("«{$pagina}» usa el nombre configurado", str_contains($html, "Spa Zz{$sello}") && !str_contains($html, 'Blue Therapy'));
     }
