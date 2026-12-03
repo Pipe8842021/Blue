@@ -44,5 +44,8 @@ function csrfToken(): string {
 }
 
 function verifyCsrf(string $token): bool {
-    return hash_equals($_SESSION['csrf_token'] ?? '', $token);
+    // Sin token en la sesión (sesión recién creada) o sin token enviado, nunca vale:
+    // antes '' === '' dejaba pasar cualquier POST de una sesión nueva.
+    $esperado = (string)($_SESSION['csrf_token'] ?? '');
+    return $esperado !== '' && $token !== '' && hash_equals($esperado, $token);
 }
