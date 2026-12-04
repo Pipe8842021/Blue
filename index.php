@@ -4,6 +4,7 @@ require_once __DIR__ . '/includes/session.php';     // token CSRF para el pedido
 require_once __DIR__ . '/includes/functions.php';
 require_once __DIR__ . '/includes/h-negocio.php';
 require_once __DIR__ . '/includes/h-pedidos.php';   // tienda: productos, carrito y pedidos
+require_once __DIR__ . '/includes/h-compartir.php'; // vista previa al compartir (WhatsApp, Facebook…)
 
 // Servicios destacados y categorías reales (si la BD falla, la home sigue viva)
 $destacados = [];
@@ -64,7 +65,9 @@ $placeholders = [
   <title><?= e(datoNegocio('nombre')) ?> — Tu momento de bienestar</title>
   <?= enlaceIconoNegocio() ?>
   <style>.footer-redes{display:flex;flex-wrap:wrap;gap:16px;margin-top:14px}.footer-redes a{color:inherit;font-weight:600;text-underline-offset:3px}.footer-redes a:hover{text-decoration:underline}</style>
-  <meta name="description" content="Centro especializado en tratamientos corporales, faciales, depilación láser, spa y terapias biológicas. Reserva tu cita en línea.">
+  <?php $descripcionInicio = 'Centro especializado en tratamientos corporales, faciales, depilación láser, spa y terapias biológicas. Reserva tu cita en línea.'; ?>
+  <meta name="description" content="<?= e($descripcionInicio) ?>">
+  <?= etiquetasCompartir(datoNegocio('nombre'), $descripcionInicio, '/') ?>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
