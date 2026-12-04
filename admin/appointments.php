@@ -207,7 +207,7 @@ function buildUrl(array $overrides): string {
               <tr>
                 <td>
                   <div class="client-cell">
-                    <div class="client-avatar"><?= mb_substr($a['client_name'], 0, 1) ?></div>
+                    <div class="client-avatar"><?= e(mb_substr($a['client_name'], 0, 1)) ?></div>
                     <div>
                       <div class="client-name"><?= e($a['client_name']) ?></div>
                       <div class="client-phone"><?= e($a['client_phone']) ?></div>

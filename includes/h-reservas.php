@@ -18,6 +18,12 @@ require_once __DIR__ . '/h-vip.php';
 // Largo máximo de la descripción de «Otro servicio» (= appointments.other_service).
 const OTRO_SERVICIO_MAX_CARACTERES = 300;
 
+// Topes contra quien llena la agenda con solicitudes que nunca se pagan (auditoría 2026-12):
+// el límite por sesión se saltaba pidiendo otra sesión, así que se cuenta en la base.
+const RESERVA_MAX_DIAS_ADELANTE          = 120; // no se reserva más lejos que esto
+const RESERVA_MAX_PENDIENTES_POR_TELEFONO = 2;   // solicitudes sin confirmar por cliente
+const RESERVA_MAX_PENDIENTES_POR_IP       = 4;   // solicitudes sin confirmar por IP
+
 /**
  * Normaliza y valida lo que llega del navegador.
  *
@@ -25,7 +31,8 @@ const OTRO_SERVICIO_MAX_CARACTERES = 300;
  */
 function validarDatosReserva(array $in): array {
     $d = [
-        'services'   => array_values(array_unique(array_map('intval', $in['services'] ?? []))),
+        // Una lista de ids; cualquier otra cosa (texto, objeto) se toma como vacía y se rechaza abajo.
+        'services'   => is_array($in['services'] ?? []) ? array_values(array_unique(array_map('intval', $in['services'] ?? []))) : [],
         'date'       => trim((string)($in['date']       ?? '')),
         'time_start' => trim((string)($in['time_start'] ?? '')),
         'time_end'   => trim((string)($in['time_end']   ?? '')),
@@ -57,6 +64,9 @@ function validarDatosReserva(array $in): array {
     if ($d['phone'] === '')                                                    $errores[] = 'El teléfono es requerido.';
     if ($d['email'] !== '' && !filter_var($d['email'], FILTER_VALIDATE_EMAIL)) $errores[] = 'El correo no es válido.';
     if ($d['documento_vip'] !== '' && !documentoTieneFormato($d['documento_vip'])) $errores[] = 'El número de documento no es válido.';
+    if (!is_array($in['services'] ?? []))                                  $errores[] = 'Los servicios no son válidos.';
+    // El patrón no basta: 2027-02-30 o 99:99 lo cumplen y luego rompen DateTime.
+    if (!$errores && !fechaYHoraValidas($d['date'], $d['time_start'], $d['time_end'])) $errores[] = 'La fecha o la hora no existen.';
 
     // Sin correo no hay a dónde avisar, sin importar lo que haya marcado el checkbox.
     if ($d['email'] === '') $d['email_reminder'] = false;
@@ -64,8 +74,22 @@ function validarDatosReserva(array $in): array {
     if (!$errores && new DateTime($d['date'] . ' ' . $d['time_start']) <= new DateTime()) {
         $errores[] = 'No puedes reservar en una fecha u hora pasada.';
     }
+    if (!$errores && new DateTime($d['date']) > new DateTime('+' . RESERVA_MAX_DIAS_ADELANTE . ' days')) {
+        $errores[] = 'Por ahora solo se reserva con hasta ' . RESERVA_MAX_DIAS_ADELANTE . ' días de anticipación.';
+    }
 
     return ['errores' => $errores, 'datos' => $d];
+}
+
+/** ¿La fecha existe (no 2027-02-30) y las horas están entre 00:00 y 23:59? */
+function fechaYHoraValidas(string $fecha, string $horaInicio, string $horaFin): bool {
+    [$anio, $mes, $dia] = array_map('intval', explode('-', $fecha));
+    if (!checkdate($mes, $dia, $anio)) return false;
+    foreach ([$horaInicio, $horaFin] as $hora) {
+        [$h, $m] = array_map('intval', explode(':', $hora));
+        if ($h > 23 || $m > 59) return false;
+    }
+    return true;
 }
 
 /**
@@ -191,21 +215,28 @@ function crearReservaPendiente(PDO $db, array $d): array {
             $db->prepare('INSERT INTO clients (name, email, phone) VALUES (?, ?, ?)')
                ->execute([$d['name'], $d['email'] ?: null, $d['phone']]);
             $clientId = (int)$db->lastInsertId();
+            verificarTopesReservaSinConfirmar($db, (int)$clientId);   // el tope por IP también rige para clientes nuevos
         } elseif ($clienteVipId > 0) {
             // La ficha del VIP la lleva el equipo: si otra persona usa sus datos,
             // no se le cambia el nombre ni el correo. Solo se completa el correo si faltaba.
             $db->prepare('UPDATE clients SET email = COALESCE(email, ?) WHERE id = ?')
                ->execute([$d['email'] ?: null, $clientId]);
         } else {
-            $db->prepare('UPDATE clients SET name = ?, email = COALESCE(?, email) WHERE id = ?')
-               ->execute([$d['name'], $d['email'] ?: null, $clientId]);
+            // Quien reserva por la página no está autenticado: conocer un teléfono no le da
+            // derecho a cambiar la ficha (nombre, correo) de quien ya es cliente. Solo se
+            // completa el correo si faltaba, y nunca en fichas VIP (las lleva el equipo).
+            if ($d['email'] !== '') {
+                $db->prepare("UPDATE clients SET email = ? WHERE id = ? AND (email IS NULL OR email = '') AND is_vip = 0")
+                   ->execute([$d['email'], $clientId]);
+            }
+            verificarTopesReservaSinConfirmar($db, (int)$clientId);
         }
 
         // ── Crear la cita ─────────────────────────────────────────
         $db->prepare(
             "INSERT INTO appointments
-                (client_id, staff_id, date, time_start, time_end, total_duration, status, email_reminder, notes, other_service)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                (client_id, staff_id, date, time_start, time_end, total_duration, status, email_reminder, notes, other_service, ip_origen)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         )->execute([
             $clientId,
             $staffId,
@@ -217,6 +248,7 @@ function crearReservaPendiente(PDO $db, array $d): array {
             $d['email_reminder'] ? 1 : 0,
             $d['note'] ?: null,
             $otroServicio !== '' ? $otroServicio : null,
+            ipDeLaPeticion() ?: null,
         ]);
         $apptId = (int)$db->lastInsertId();
 
@@ -250,6 +282,36 @@ function crearReservaPendiente(PDO $db, array $d): array {
 }
 
 /**
+ * IP de quien hace la petición (la que ve el servidor). '' en consola o desde el propio
+ * equipo (127.0.0.1 / ::1): ahí no se aplican los topes por IP.
+ */
+function ipDeLaPeticion(): string {
+    $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
+    if ($ip === '' || $ip === '127.0.0.1' || $ip === '::1') return '';
+    return filter_var($ip, FILTER_VALIDATE_IP) ? $ip : '';
+}
+
+/**
+ * Topes de solicitudes sin confirmar (citas «pendiente» de hoy en adelante), contados en la
+ * base y no en la sesión: por cliente y por IP. Las VIP no pasan por aquí (tienen su tope).
+ * @throws RuntimeException con el mensaje para el cliente
+ */
+function verificarTopesReservaSinConfirmar(PDO $db, int $clienteId): void {
+    $porCliente = $db->prepare("SELECT COUNT(*) FROM appointments WHERE client_id = ? AND status = 'pending' AND date >= CURDATE()");
+    $porCliente->execute([$clienteId]);
+    if ((int)$porCliente->fetchColumn() >= RESERVA_MAX_PENDIENTES_POR_TELEFONO) {
+        throw new RuntimeException('Ya tienes ' . RESERVA_MAX_PENDIENTES_POR_TELEFONO . ' solicitudes de cita por confirmar. Espera a que el equipo las confirme o escríbenos.');
+    }
+    $ip = ipDeLaPeticion();
+    if ($ip === '') return;
+    $porIp = $db->prepare("SELECT COUNT(*) FROM appointments WHERE ip_origen = ? AND status = 'pending' AND date >= CURDATE()");
+    $porIp->execute([$ip]);
+    if ((int)$porIp->fetchColumn() >= RESERVA_MAX_PENDIENTES_POR_IP) {
+        throw new RuntimeException('Hay demasiadas solicitudes de cita por confirmar desde tu conexión. Escríbenos y te ayudamos a agendar.');
+    }
+}
+
+/**
  * Cancela una cita recién creada cuando el paso siguiente falla
  * (por ejemplo si no se pudo abrir el pago). Libera el cupo enseguida.
  */
@@ -267,19 +329,25 @@ function anularReservaPendiente(PDO $db, int $apptId): void {
 // ══════════════════════════════════════════════════════════
 
 /**
- * URL pública del sitio, sin barra final.
- * Se arma con el dominio por el que entró la petición, que es el que el
- * cliente tiene en pantalla. Solo cuando no hay petición (línea de comandos)
- * se recurre a la url_base de config/wompi.php.
+ * URL pública del sitio, sin barra final (la de los enlaces de los correos).
+ * Se arma con el dominio por el que entró la petición SOLO si es uno de los del sitio
+ * (config/negocio.php 'dominios_sitio'): el encabezado Host lo escribe quien hace la
+ * petición, y sin esta lista podía hacer que un correo real apuntara a otro sitio.
+ * Con otro dominio se usa el principal; sin petición (consola), la url_base.
  */
 function urlPublicaBlue(): string {
-    $host = (string)($_SERVER['HTTP_HOST'] ?? '');
+    $host      = strtolower((string)($_SERVER['HTTP_HOST'] ?? ''));
+    $dominios  = array_map('strtolower', (array)(configNegocio()['dominios_sitio'] ?? []));
+    $sinPuerto = (string)preg_replace('/:\d{1,5}$/', '', $host);
 
-    // El Host lo controla quien hace la petición: solo se acepta si parece un host real.
-    if ($host !== '' && preg_match('/^[A-Za-z0-9.\-]+(:\d{1,5})?$/', $host)) {
+    if ($host !== '' && preg_match('/^[a-z0-9.\-]+(:\d{1,5})?$/', $host) && in_array($sinPuerto, $dominios, true)) {
         $esHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
             || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
         return ($esHttps ? 'https://' : 'http://') . $host . '/Blue';
+    }
+    if ($host !== '' && $dominios) {
+        // Llegó con un dominio ajeno: el principal, nunca el que mandó la petición.
+        return 'https://' . $dominios[0] . '/Blue';
     }
 
     if (function_exists('urlBaseSitio')) {

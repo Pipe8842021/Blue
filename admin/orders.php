@@ -155,7 +155,7 @@ function fechaHoraPedido(?string $fecha): string {
       <div class="card-body">
         <div class="client-name"><?= e($pedido['cliente_nombre']) ?></div>
         <div class="client-phone"><?= e($pedido['cliente_telefono']) ?></div>
-        <?php if ($pedido['cliente_correo']): ?><div class="client-phone"><?= e($pedido['cliente_correo']) ?></div><?php endif; ?>
+        <?php if ($correoPedido = correoAvisoPedido($pedido)): ?><div class="client-phone"><?= e($correoPedido) ?></div><?php endif; ?>
         <?php if ($numeroWa): ?>
           <a class="btn btn-sm btn-ghost" style="margin-top:12px" target="_blank" rel="noopener"
              href="https://wa.me/<?= e($numeroWa) ?>?text=<?= rawurlencode($mensajeWa) ?>">Escribir por WhatsApp</a>

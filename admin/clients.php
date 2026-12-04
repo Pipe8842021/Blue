@@ -182,7 +182,7 @@ require_once __DIR__ . '/../includes/admin_layout.php';
             <tr>
               <td>
                 <div class="client-cell">
-                  <div class="client-avatar"><?= mb_substr($c['name'], 0, 1) ?></div>
+                  <div class="client-avatar"><?= e(mb_substr($c['name'], 0, 1)) ?></div>
                   <div>
                     <div class="client-name"><?= e($c['name']) ?><?php if ((int)$c['is_vip'] === 1): ?> <span class="cli-tag vip" title="Reserva en línea sin abono">VIP</span><?php endif; ?><?php if ($tag[0] !== ''): ?> <span class="cli-tag <?= $tag[1] ?>"><?= $tag[0] ?></span><?php endif; ?></div>
                     <?php if ($c['notes']): ?><div class="client-phone" style="max-width:220px;white-space:normal"><?= e($c['notes']) ?></div><?php endif; ?>

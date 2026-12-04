@@ -71,7 +71,7 @@ require_once __DIR__ . '/_layout.php';
 <?php if ($tab === 'perfil'): ?>
   <div class="card"><div class="card-body">
     <div class="staff-profile-head">
-      <div class="staff-profile-avatar"><?= mb_strtoupper(mb_substr($profile['name'],0,1)) ?></div>
+      <div class="staff-profile-avatar"><?= e(mb_strtoupper(mb_substr($profile['name'],0,1))) ?></div>
       <div><div class="staff-profile-name"><?= e($profile['name']) ?></div><div class="staff-profile-email"><?= e($profile['email']) ?></div></div>
     </div>
     <form method="POST" style="max-width:520px">

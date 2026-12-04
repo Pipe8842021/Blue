@@ -324,7 +324,7 @@ if (!$servicio) {
     $archivos = capturarCorreosNuevos(function () use ($db, $pago, $cita, $servicio) {
         aplicarResultadoPago($db, $pago, [
             'id' => 'TX-CORREO-' . bin2hex(random_bytes(3)), 'status' => 'APPROVED', 'reference' => $pago['reference'],
-            'amount_in_cents' => montoEnCentavos((float)$pago['amount']), 'payment_method_type' => 'CARD',
+            'amount_in_cents' => montoEnCentavos((float)$pago['amount']), 'currency' => 'COP', 'payment_method_type' => 'CARD',
         ]);
     });
     if ($metodo === 'log') {
@@ -368,7 +368,7 @@ if (!$servicio) {
     $archivos = capturarCorreosNuevos(function () use ($db, $pago3) {
         aplicarResultadoPago($db, $pago3, [
             'id' => 'TX-CORREO-SA-' . bin2hex(random_bytes(3)), 'status' => 'APPROVED', 'reference' => $pago3['reference'],
-            'amount_in_cents' => montoEnCentavos((float)$pago3['amount']), 'payment_method_type' => 'CARD',
+            'amount_in_cents' => montoEnCentavos((float)$pago3['amount']), 'currency' => 'COP', 'payment_method_type' => 'CARD',
         ]);
     });
     comprobar('Sin el aviso marcado, un pago aprobado no genera ningún correo', count($archivos) === 0);

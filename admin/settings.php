@@ -328,7 +328,7 @@ if ($tab === 'marca')             require __DIR__ . '/../includes/_ajustes_marca
   </div>
   <div class="card"><div class="card-body">
     <div class="profile-header">
-      <div class="profile-avatar-lg"><?= mb_strtoupper(mb_substr($profile['name'], 0, 1)) ?></div>
+      <div class="profile-avatar-lg"><?= e(mb_strtoupper(mb_substr($profile['name'], 0, 1))) ?></div>
       <div class="profile-header-info">
         <div class="profile-name"><?= e($profile['name']) ?></div>
         <div class="profile-email"><?= e($profile['email']) ?></div>
