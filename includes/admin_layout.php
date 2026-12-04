@@ -113,7 +113,7 @@ try {
 
   <div class="sidebar-user">
     <div class="sidebar-user-avatar">
-      <?= mb_substr($currentUser['name'] ?? 'A', 0, 1) ?>
+      <?= e(mb_substr($currentUser['name'] ?? 'A', 0, 1)) ?>
     </div>
     <div>
       <div class="sidebar-user-name"><?= e($currentUser['name'] ?? '') ?></div>

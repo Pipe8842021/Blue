@@ -24,6 +24,10 @@ require_once __DIR__ . '/h-productos.php';
 const PEDIDO_MAX_LINEAS         = 30;   // productos distintos en un pedido
 const PEDIDO_MAX_UNIDADES_LINEA = 20;   // unidades de un mismo producto
 const PEDIDO_NOTA_MAX           = 300;
+// Pedidos por pagar que se pueden tener abiertos a la vez (apartan stock). Se cuentan en la
+// base, no en la sesión: el límite por sesión se saltaba pidiendo otra (auditoría 2026-12).
+const PEDIDO_MAX_ABIERTOS_POR_TELEFONO = 2;
+const PEDIDO_MAX_ABIERTOS_POR_IP       = 4;
 
 // ══════════════════════════════════════════════════════════
 //   ESTADOS
@@ -247,9 +251,10 @@ function validarDatosPedido(array $in): array {
 /**
  * Cliente por teléfono: lo reutiliza si ya existe, lo crea si no.
  *
- * Quien pide desde el sitio no está autenticado, así que NO se le deja pisar los datos de
- * un cliente que ya existe (cualquiera que conozca un teléfono podría renombrarlo). Solo se
- * completa el correo cuando el cliente no tenía ninguno.
+ * Quien pide desde el sitio no está autenticado, así que NO toca la ficha de un cliente que
+ * ya existe: ni el nombre ni el correo (si completara un correo vacío, quien conociera el
+ * teléfono recibiría los avisos de ese cliente). El correo de cada pedido va en el pedido
+ * (orders.contact_email) y los avisos salen hacia ahí: ver correoAvisoPedido().
  */
 function buscarOCrearCliente(PDO $db, string $nombre, string $correo, string $telefono): int {
     $buscar = $db->prepare('SELECT id FROM clients WHERE phone = ? LIMIT 1');
@@ -257,15 +262,35 @@ function buscarOCrearCliente(PDO $db, string $nombre, string $correo, string $te
     $id = $buscar->fetchColumn();
 
     if ($id) {
-        if ($correo !== '') {
-            $db->prepare("UPDATE clients SET email = ? WHERE id = ? AND (email IS NULL OR email = '')")
-               ->execute([$correo, $id]);
-        }
         return (int)$id;
     }
     $db->prepare('INSERT INTO clients (name, email, phone) VALUES (?, ?, ?)')
        ->execute([$nombre, $correo ?: null, $telefono]);
     return (int)$db->lastInsertId();
+}
+
+/**
+ * Topes de pedidos por pagar abiertos a la vez, por cliente (teléfono) y por IP.
+ * @throws RuntimeException con el mensaje para el cliente
+ */
+function verificarTopesPedidosAbiertos(PDO $db, int $clienteId): void {
+    $porCliente = $db->prepare("SELECT COUNT(*) FROM orders WHERE client_id = ? AND status = 'pending_payment'");
+    $porCliente->execute([$clienteId]);
+    if ((int)$porCliente->fetchColumn() >= PEDIDO_MAX_ABIERTOS_POR_TELEFONO) {
+        throw new RuntimeException('Ya tienes ' . PEDIDO_MAX_ABIERTOS_POR_TELEFONO . ' pedidos por pagar. Complétalos o espera a que venzan antes de hacer otro.');
+    }
+    $ip = ipDeLaPeticion();
+    if ($ip === '') return;
+    $porIp = $db->prepare("SELECT COUNT(*) FROM orders WHERE ip_origen = ? AND status = 'pending_payment'");
+    $porIp->execute([$ip]);
+    if ((int)$porIp->fetchColumn() >= PEDIDO_MAX_ABIERTOS_POR_IP) {
+        throw new RuntimeException('Hay demasiados pedidos por pagar desde tu conexión. Escríbenos y te ayudamos.');
+    }
+}
+
+/** Correo al que van los avisos de un pedido: el que se escribió en ese pedido. */
+function correoAvisoPedido(array $pedido): string {
+    return (string)($pedido['contact_email'] ?? '') !== '' ? (string)$pedido['contact_email'] : (string)($pedido['cliente_correo'] ?? '');
 }
 
 /**
@@ -304,14 +329,15 @@ function crearPedido(PDO $db, array $d): array {
         }
 
         $clienteId = buscarOCrearCliente($db, $d['name'], $d['email'], $d['phone']);
+        verificarTopesPedidosAbiertos($db, $clienteId);
         $token     = bin2hex(random_bytes(16));
 
         $db->prepare(
-            "INSERT INTO orders (client_id, status, delivery_type, total, notes, token, email_reminder)
-             VALUES (?, 'pending_payment', ?, ?, ?, ?, ?)"
+            "INSERT INTO orders (client_id, status, delivery_type, total, notes, token, email_reminder, contact_email, ip_origen)
+             VALUES (?, 'pending_payment', ?, ?, ?, ?, ?, ?, ?)"
         )->execute([
             $clienteId, $d['delivery_type'], round($total, 2), $d['note'] ?: null, $token,
-            $d['email_reminder'] ? 1 : 0,
+            $d['email_reminder'] ? 1 : 0, $d['email'] ?: null, ipDeLaPeticion() ?: null,
         ]);
         $pedidoId = (int)$db->lastInsertId();
 
@@ -501,10 +527,16 @@ function aplicarResultadoPedido(PDO $db, array $pago, array $transaccion): array
         return $resultado;
     }
 
+    // Aprobado pero por otro monto u otra moneda: no se marca pagado ni se registra ingreso.
+    if ($estado === 'approved' && !transaccionCoincideConPago($transaccion, (float)$pago['amount'], (string)($pago['currency'] ?? 'COP'))) {
+        avisarPagoParaRevisar('pedido', (string)$pago['reference'], $transaccion);
+        $resultado['revision'] = true;
+        return $resultado;
+    }
+
     $transaccionId = (string)($transaccion['id'] ?? '');
     $medioPago     = substr((string)($transaccion['payment_method_type'] ?? ''), 0, 40);
-    $centavos      = (int)($transaccion['amount_in_cents'] ?? 0);
-    $montoDistinto = $centavos > 0 && $centavos !== montoEnCentavos((float)$pago['amount']);
+    $montoDistinto = false;   // verificado arriba
     $sinStock      = false;
 
     try {
@@ -804,9 +836,10 @@ function avisarPedidoAlCliente(PDO $db, int $pedidoId, string $evento): bool {
         if (!$pedido) return false;
 
         $enviado = false;
-        if ((int)$pedido['email_reminder'] === 1 && !empty($pedido['cliente_correo'])) {
+        $para = correoAvisoPedido($pedido);
+        if ((int)$pedido['email_reminder'] === 1 && $para !== '') {
             $m = correoPedido($pedido, itemsDePedido($db, $pedidoId), $evento, urlEstadoPedido($pedido));
-            $enviado = enviarCorreo($pedido['cliente_correo'], $pedido['cliente_nombre'], $m['asunto'], $m['html']);
+            $enviado = enviarCorreo($para, $pedido['cliente_nombre'], $m['asunto'], $m['html']);
         }
 
         if ($evento === 'listo' && $enviado) {

@@ -78,7 +78,7 @@ try {
   </div>
 
   <div class="sidebar-user">
-    <div class="sidebar-user-avatar"><?= mb_strtoupper(mb_substr($currentUser['name'] ?? 'P', 0, 1)) ?></div>
+    <div class="sidebar-user-avatar"><?= e(mb_strtoupper(mb_substr($currentUser['name'] ?? 'P', 0, 1))) ?></div>
     <div>
       <div class="sidebar-user-name"><?= e($currentUser['name'] ?? '') ?></div>
       <div class="sidebar-user-role">Profesional</div>

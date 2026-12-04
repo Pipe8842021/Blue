@@ -11,6 +11,7 @@ require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/includes/functions.php';
 require_once __DIR__ . '/includes/h-negocio.php';
 require_once __DIR__ . '/includes/h-fechas.php';
+require_once __DIR__ . '/includes/h-compartir.php';   // vista previa al compartir
 
 const LEGAL_ACTUALIZADO = '2026-12-03';   // cambiar cada vez que se modifique un texto
 
@@ -33,6 +34,7 @@ $nombre = datoNegocio('nombre');
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Información legal — <?= e($nombre) ?></title>
   <meta name="description" content="Privacidad, tratamiento de datos, términos, cancelaciones y cookies de <?= e($nombre) ?>.">
+  <?= etiquetasCompartir('Información legal — ' . $nombre, 'Privacidad, tratamiento de datos, términos, cancelaciones y cookies de ' . $nombre . '.', '/legal.php') ?>
   <?= enlaceIconoNegocio() ?>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

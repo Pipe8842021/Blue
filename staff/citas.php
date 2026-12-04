@@ -157,7 +157,7 @@ require_once __DIR__ . '/_layout.php';
           'other_service' => $a['other_service'],
         ]; ?>
         <tr>
-          <td><div class="client-cell"><div class="client-avatar"><?= mb_substr($a['client_name'],0,1) ?></div>
+          <td><div class="client-cell"><div class="client-avatar"><?= e(mb_substr($a['client_name'],0,1)) ?></div>
             <div><div class="client-name"><?= e($a['client_name']) ?></div><div class="client-phone"><?= e($a['client_phone']) ?></div></div></div></td>
           <td style="max-width:200px"><?= e($a['services'] ?? '—') ?></td>
           <td><div><?= e(fechaCorta($a['date'])) ?><?php if ($a['date'] < date('Y-m-d') && in_array($a['status'], ['pending', 'confirmed'], true)): ?> <span class="badge badge-pending">Sin cerrar</span><?php endif; ?></div><div style="color:var(--muted);font-size:12px"><?= date('g:i A', strtotime($a['time_start'])) ?></div></td>

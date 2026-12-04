@@ -20,6 +20,7 @@ Proyecto en equipo de 3 personas. Sin frameworks: PHP 8, MySQL y JavaScript puro
 - Cancelación con política de 24 horas y devolución del abono.
 - Clientes VIP: con su teléfono y su documento registrado reservan sin abono y la cita queda confirmada al instante.
 - Tienda de productos dentro de la página de inicio: catálogo, carrito y pedido sin salir de la portada.
+- Vista previa al compartir el enlace (WhatsApp, Facebook): tarjeta con el logo, el nombre y la frase de la portada, generada sola.
 
 **Para el centro**
 - Dashboard con indicadores y gráficas (Chart.js).
@@ -87,6 +88,8 @@ php tests/ajustes.php
 php tests/panel.php
 php tests/legal.php
 php tests/vip.php
+php tests/compartir.php
+php tests/seguridad.php    # correcciones de la auditoría de seguridad
 ```
 
 Datos del negocio, logo, tableros e informes: [`docs/CONFIGURACION_Y_PANEL.md`](docs/CONFIGURACION_Y_PANEL.md).

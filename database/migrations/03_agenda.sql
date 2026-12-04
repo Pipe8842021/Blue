@@ -333,3 +333,19 @@ ALTER TABLE clients
     ADD COLUMN IF NOT EXISTS document VARCHAR(20) NULL AFTER phone,
     ADD COLUMN IF NOT EXISTS is_vip   TINYINT(1)  NOT NULL DEFAULT 0 AFTER notes;
 ALTER TABLE clients ADD UNIQUE INDEX IF NOT EXISTS uq_clients_document (document);
+
+-- ============================================================
+-- Auditoría de seguridad (2026-12-04)
+-- ------------------------------------------------------------
+-- · orders.contact_email: el correo que se escribió en CADA pedido. Los avisos del
+--   pedido van ahí, así un pedido anónimo no cambia la ficha de un cliente existente.
+-- · ip_origen en pedidos y citas: para limitar cuántos pedidos/solicitudes sin pagar
+--   puede dejar abiertos una misma IP (el límite por sesión se saltaba con otra sesión).
+-- ============================================================
+ALTER TABLE orders
+    ADD COLUMN IF NOT EXISTS contact_email VARCHAR(150) NULL AFTER email_reminder,
+    ADD COLUMN IF NOT EXISTS ip_origen     VARCHAR(45)  NULL AFTER contact_email;
+ALTER TABLE orders ADD INDEX IF NOT EXISTS idx_orders_ip_estado (ip_origen, status);
+ALTER TABLE appointments
+    ADD COLUMN IF NOT EXISTS ip_origen VARCHAR(45) NULL AFTER other_service;
+ALTER TABLE appointments ADD INDEX IF NOT EXISTS idx_appointments_ip_estado (ip_origen, status);

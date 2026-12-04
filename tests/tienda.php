@@ -88,7 +88,7 @@ function estadoDe(PDO $db, int $id): string {
 /** Transacción de Wompi simulada. */
 function transaccionDePrueba(string $estado, float $monto): array {
     return ['id' => 'TEST-' . bin2hex(random_bytes(5)), 'status' => $estado,
-            'payment_method_type' => 'CARD', 'amount_in_cents' => montoEnCentavos($monto)];
+            'payment_method_type' => 'CARD', 'amount_in_cents' => montoEnCentavos($monto), 'currency' => 'COP'];
 }
 
 function archivosEn(string $carpeta): int {
@@ -394,7 +394,8 @@ comprobar('Lista los pedidos del panel', count(listarPedidos($db, 'cancelled')) 
 // ── 8b. Abuso: clientes ajenos y stock retenido ───────────
 seccion('8b. Protección contra abuso');
 
-// Quien pide sin sesión no puede renombrar a un cliente que ya existe (solo se completa el correo faltante).
+// Quien pide sin sesión no toca la ficha de un cliente que ya existe: ni el nombre ni el correo
+// (auditoría 2026-12: completar un correo vacío dejaba recibir los avisos de otro cliente).
 $telVictima = telefonoDePrueba();
 $db->prepare('INSERT INTO clients (name, phone) VALUES (?, ?)')->execute(['Nombre Original', $telVictima]);
 pedidoDePrueba($db, [$libre => 1], ['phone' => $telVictima, 'name' => 'Nombre Falso', 'email' => 'nuevo@blue.test']);
@@ -402,7 +403,10 @@ $cl = $db->prepare('SELECT name, email FROM clients WHERE phone = ?');
 $cl->execute([$telVictima]);
 $fila = $cl->fetch();
 comprobar('No se puede renombrar a un cliente existente desde la tienda', $fila['name'] === 'Nombre Original', $fila['name']);
-comprobar('Pero sí se le completa el correo que le faltaba', $fila['email'] === 'nuevo@blue.test');
+comprobar('Tampoco se le escribe un correo en la ficha (ni aunque le faltara)', $fila['email'] === null, (string)$fila['email']);
+$ultimo = $db->prepare('SELECT o.contact_email FROM orders o JOIN clients c ON c.id = o.client_id WHERE c.phone = ? ORDER BY o.id DESC LIMIT 1');
+$ultimo->execute([$telVictima]);
+comprobar('El correo escrito queda guardado en el pedido', $ultimo->fetchColumn() === 'nuevo@blue.test');
 
 $db->prepare('UPDATE clients SET email = ? WHERE phone = ?')->execute(['viejo@blue.test', $telVictima]);
 pedidoDePrueba($db, [$libre => 1], ['phone' => $telVictima, 'email' => 'otro@blue.test']);

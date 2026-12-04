@@ -1,0 +1,6 @@
+Fuentes de la marca para dibujar la tarjeta de «compartir» (includes/h-compartir.php).
+Solo las usa el servidor (GD); el sitio sigue cargando las fuentes desde Google Fonts.
+
+- Playfair Display (Claus Eggers Sørensen) y DM Sans (Colophon Foundry / Google):
+  licencia SIL Open Font License 1.1 — https://openfontlicense.org
+- Archivos estáticos (subconjunto latino, con tildes y ñ) tomados de Fontsource v5.2.5.

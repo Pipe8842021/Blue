@@ -110,7 +110,8 @@ register_shutdown_function('limpiar');
 echo "\033[1mBlue Therapy — pruebas de las agendas por profesional\033[0m\n";
 
 // Un lunes lejano, para no chocar con la agenda real.
-$lunes   = date('Y-m-d', strtotime('monday next week', strtotime('+120 days')));
+// Lejos para no chocar con citas reales, pero dentro del horizonte de reserva (RESERVA_MAX_DIAS_ADELANTE).
+$lunes   = date('Y-m-d', strtotime('monday next week', strtotime('+90 days')));
 $martes  = date('Y-m-d', strtotime($lunes . ' +1 day'));
 $domingo = date('Y-m-d', strtotime($lunes . ' +6 days'));
 

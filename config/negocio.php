@@ -57,4 +57,10 @@ return [
     // Aplica a los pedidos que el equipo cobra a mano; los de la pasarela vencen según
     // `minutos_reserva` de config/wompi.php. 0 = nunca se anulan solos.
     'horas_pedido_sin_pago' => 48,
+
+    // ── Dominios del sitio ───────────────────────────────────
+    // Los enlaces de los correos (estado de la cita o del pedido) usan el dominio por el
+    // que entró la visita SOLO si está en esta lista. Si llega con otro (encabezado Host
+    // falsificado), se usa el primero: así nadie hace que un correo real apunte a otro sitio.
+    'dominios_sitio' => ['bluetherapy.com.co', 'www.bluetherapy.com.co', 'localhost', '127.0.0.1'],
 ];

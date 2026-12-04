@@ -398,11 +398,17 @@ function aplicarResultadoPago(PDO $db, array $pago, array $transaccion): array {
         return $resultado;
     }
 
+    // Aprobado, pero ¿por lo que se cobró? Si el monto o la moneda no coinciden no se confirma
+    // nada ni se registra ingreso: el pago queda pendiente para que el equipo lo revise en Wompi.
+    if ($estado === 'approved' && !transaccionCoincideConPago($transaccion, (float)$pago['amount'], (string)($pago['currency'] ?? 'COP'))) {
+        avisarPagoParaRevisar('abono', (string)$pago['reference'], $transaccion);
+        $resultado['revision'] = true;
+        return $resultado;
+    }
+
     $transaccionId = (string)($transaccion['id'] ?? '');
     $medioPago     = substr((string)($transaccion['payment_method_type'] ?? ''), 0, 40);
-    $centavos      = (int)($transaccion['amount_in_cents'] ?? 0);
-    $montoEsperado = montoEnCentavos((float)$pago['amount']);
-    $montoDistinto = $centavos > 0 && $centavos !== $montoEsperado;
+    $montoDistinto = false;   // ya se verificó arriba: un aprobado siempre trae el monto exacto
 
     try {
         $db->beginTransaction();
@@ -470,6 +476,23 @@ function aplicarResultadoPago(PDO $db, array $pago, array $transaccion): array {
  *
  * @return string 'approved' o 'approved_sin_cupo'
  */
+/**
+ * ¿La transacción es por exactamente lo esperado? Mismo monto en centavos y misma moneda.
+ * Wompi ya firma el monto en el checkout, pero el resultado se lee de una consulta pública
+ * por id: no basta con que diga APPROVED y traiga la referencia.
+ */
+function transaccionCoincideConPago(array $transaccion, float $montoEsperado, string $moneda): bool {
+    return (int)($transaccion['amount_in_cents'] ?? 0) === montoEnCentavos($montoEsperado)
+        && strtoupper((string)($transaccion['currency'] ?? '')) === strtoupper($moneda);
+}
+
+/** Deja constancia de un pago aprobado que no cuadra (monto o moneda) para revisarlo en Wompi. */
+function avisarPagoParaRevisar(string $tipo, string $referencia, array $transaccion): void {
+    error_log(sprintf('[Blue/Wompi] Pago de %s %s APROBADO pero no cuadra: %s %s (tx %s). No se aplicó.',
+        $tipo, $referencia, (int)($transaccion['amount_in_cents'] ?? 0), (string)($transaccion['currency'] ?? '?'),
+        (string)($transaccion['id'] ?? '?')));
+}
+
 function confirmarCitaPagada(PDO $db, array $pago, string $medioPago, bool $montoDistinto): string {
     $stmt = $db->prepare('SELECT * FROM appointments WHERE id = ? LIMIT 1');
     $stmt->execute([$pago['appointment_id']]);

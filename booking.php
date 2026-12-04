@@ -6,6 +6,7 @@ require_once __DIR__ . '/includes/h-negocio.php';
 require_once __DIR__ . '/includes/h-pagos.php';
 require_once __DIR__ . '/includes/h-correo.php';
 require_once __DIR__ . '/includes/h-iconos.php';
+require_once __DIR__ . '/includes/h-compartir.php'; // vista previa al compartir el enlace de reservas
 
 // Cabeceras de seguridad
 header('X-Frame-Options: DENY');
@@ -69,6 +70,9 @@ $correoActivo = correoActivo();
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Reservar cita — <?= e(datoNegocio('nombre')) ?></title>
+  <?php $descripcionReserva = 'Elige tu servicio, el día y la hora, y agenda tu cita en línea en pocos minutos.'; ?>
+  <meta name="description" content="<?= e($descripcionReserva) ?>">
+  <?= etiquetasCompartir('Reserva tu cita — ' . datoNegocio('nombre'), $descripcionReserva, '/booking.php') ?>
   <?= enlaceIconoNegocio() ?>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

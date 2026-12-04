@@ -12,6 +12,9 @@ ServerSignature Off
 # ── Bloquear archivos y carpetas que no deben servirse ──────
 # Repositorio git, base de datos, documentación, config de herramientas.
 RedirectMatch 404 (?i)/\.git(/|$)
+# Cualquier carpeta que empiece por punto (.impeccable, .playwright-mcp, .claude…): son
+# cachés de herramientas de desarrollo, nunca contenido del sitio.
+RedirectMatch 404 (?i)/\.[^/]+/
 
 <FilesMatch "(?i)\.(sql|md|docx|log|env|sh|py|ya?ml|ini|bak|sample|dist)$">
   Require all denied
