@@ -74,7 +74,8 @@ $telefonoWa     = telefonoNegocioDigitos();
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title><?= $pedido ? 'Pedido #' . (int)$pedido['id'] : 'Pedido' ?> — Blue Therapy</title>
+  <title><?= $pedido ? 'Pedido #' . (int)$pedido['id'] : 'Pedido' ?> — <?= e(datoNegocio('nombre')) ?></title>
+  <?= enlaceIconoNegocio() ?>
   <meta name="robots" content="noindex">
   <?php if ($verificandoPago): ?><meta http-equiv="refresh" content="10"><?php endif; ?>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -86,16 +87,18 @@ $telefonoWa     = telefonoNegocioDigitos();
 
 <nav class="t-nav">
   <a href="/Blue/" class="t-brand">
+    <?php [$marca1, $marca2] = partesNombreNegocio(); ?>
     <span class="t-brand-mark">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="#5bc4b8"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5S13.38 11.5 12 11.5z"/></svg>
+      <?php if ($sello = selloLogoNegocio()): echo $sello; else: ?><svg width="20" height="20" viewBox="0 0 24 24" fill="#5bc4b8"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5S13.38 11.5 12 11.5z"/></svg><?php endif; ?>
     </span>
     <span>
-      <span class="t-brand-name" style="display:block">Blue</span>
-      <span class="t-brand-sub">THERAPY</span>
+      <span class="t-brand-name" style="display:block"><?= e($marca1) ?></span>
+      <span class="t-brand-sub"><?= e(mb_strtoupper($marca2)) ?></span>
     </span>
+    
   </a>
   <div class="t-nav-links">
-    <a href="/Blue/tienda.php">Ir a la tienda</a>
+    <a href="/Blue/#tienda">Ir a la tienda</a>
   </div>
 </nav>
 
@@ -154,7 +157,7 @@ $telefonoWa     = telefonoNegocioDigitos();
           Escribirnos por WhatsApp
         </a>
       <?php endif; ?>
-      <a class="btn-sec btn-sec--primario" href="/Blue/tienda.php">Seguir en la tienda</a>
+      <a class="btn-sec btn-sec--primario" href="/Blue/#tienda">Seguir en la tienda</a>
     </div>
 
   </div>

@@ -1,7 +1,6 @@
 # Cancelaciones, devolución del abono y avisos al equipo
 
-Responsable: **Felipe**. Código en `includes/h-cancelaciones.php`, `includes/h-notificaciones.php`
-e `includes/h-whatsapp.php`.
+Responsable: **Felipe**. Código en `includes/h-cancelaciones.php` e `includes/h-notificaciones.php`.
 
 ---
 
@@ -46,47 +45,21 @@ El cliente ve en su enlace si el abono está por devolver o ya fue devuelto.
 
 La campana está en la barra superior del panel de admin y del panel de la profesional.
 
-| Aviso | Lo reciben | También por WhatsApp |
-|---|---|---|
-| Nueva reserva en línea | administradores + profesional asignada | no |
-| Abono aprobado: cita confirmada | administradores + profesional asignada | no |
-| Cita cancelada | administradores + profesional asignada (menos quien canceló) | **sí** |
-| Novedad del equipo | todo el equipo activo menos quien la publica | **sí** |
+| Aviso | Lo reciben |
+|---|---|
+| Nueva reserva en línea | administradores + profesional asignada |
+| Abono aprobado: cita confirmada | administradores + profesional asignada |
+| Cita cancelada | administradores + profesional asignada (menos quien canceló) |
+| Novedad del equipo | todo el equipo activo menos quien la publica |
 
 - Las **novedades** las envía un administrador desde la campana → «Enviar una novedad al equipo».
-- El WhatsApp llega a quien tenga **celular cargado en su usuario** (Configuración → Equipo).
-- Qué tipos salen por WhatsApp se decide en `config/whatsapp.php` → `avisos_equipo`.
-- Al cliente, cuando se cancela, le llega el correo (si lo pidió) y un WhatsApp (si activó el recordatorio).
+- Al cliente, cuando se cancela, le llega el correo (si lo pidió).
 
-## 5. Canal de WhatsApp
+## 5. WhatsApp
 
-`config/whatsapp.php` → `metodo`:
-
-- `log` (por defecto): **no envía nada**. Cada mensaje se guarda en `logs/whatsapp/` para revisar el texto.
-- `cloud_api`: envía por la API oficial de Meta. Las credenciales van en `config/whatsapp.local.php`
-  (está en `.gitignore`):
-
-```php
-<?php return [
-    'metodo'          => 'cloud_api',
-    'phone_number_id' => '123456789012345',
-    'token'           => 'EAAG...',   // token permanente de un usuario del sistema
-];
-```
-
-### Plantillas para enviar a aprobación en Meta
-
-Categoría **Utilidad**, idioma **Español**. Los nombres y el orden de las variables deben coincidir con
-`config/whatsapp.php`. (Meta no acepta que el texto empiece o termine con una variable.)
-
-**`aviso_cita_cancelada`** — al equipo
-> Hola, te avisamos que la cita de {{1}} del {{2}} a las {{3}} fue cancelada por {{4}}. Revisa los detalles en el panel de Blue Therapy.
-
-**`aviso_novedad_equipo`** — al equipo
-> Novedad del equipo Blue Therapy: {{1}}. {{2}} Revisa el panel para más detalles.
-
-**`cita_cancelada`** — al cliente
-> Hola {{1}}, tu cita en Blue Therapy del {{2}} a las {{3}} fue cancelada. Si quieres agendar de nuevo, puedes reservar en nuestra página o responder a este mensaje.
+El sistema **no envía mensajes de WhatsApp por su cuenta**. La integración con la API de Meta (envíos,
+webhook y bot) se retiró el 2026-11-29 porque exige Cámara de Comercio. Quedan los botones que abren
+WhatsApp en el dispositivo del equipo o del cliente (`wa.me`), que no requieren ninguna cuenta.
 
 ## 6. Pruebas
 
@@ -94,5 +67,5 @@ Categoría **Utilidad**, idioma **Español**. Los nombres y el orden de las vari
 php tests/cancelaciones.php
 ```
 
-43 comprobaciones: canal de WhatsApp, política, regla del abono, devolución, notificaciones, novedades
-y la cancelación del cliente por HTTP. Crea y borra sus propios datos y mensajes de prueba.
+Cubre el teléfono para los enlaces de WhatsApp, la política, la regla del abono, la devolución, las
+notificaciones, las novedades y la cancelación del cliente por HTTP. Crea y borra sus propios datos.

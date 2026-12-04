@@ -2647,3 +2647,35 @@ body { font-variant-numeric: lining-nums; }
   .otro-servicio-detalle { padding: 0 14px 14px; }
   .otro-servicio-pie { flex-direction: column; gap: 4px; }
 }
+
+/* ── Cliente VIP: código en el paso 3 y aviso de cita confirmada ── */
+.vip-bloque { margin-top: 4px; }
+.vip-abrir {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 2px; border: 0; background: none; cursor: pointer;
+  font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 600;
+  color: #8a6d2f; transition: color .2s;
+  text-align: left; line-height: 1.4;
+}
+.vip-abrir svg { color: var(--gold); flex-shrink: 0; }
+.vip-abrir:hover, .vip-abrir[aria-expanded="true"] { color: #6b5220; }
+.vip-abrir:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 6px; }
+.vip-campo { margin-top: 10px; max-width: 320px; }
+.vip-campo input { text-transform: uppercase; letter-spacing: 1px; font-weight: 600; }
+.vip-campo input::placeholder { letter-spacing: 1px; font-weight: 400; text-transform: none; }
+.vip-campo input:focus { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(200,169,110,.18); }
+.form-group.vip-campo:focus-within label { color: #8a6d2f; }
+.vip-ayuda { display: block; margin-top: 7px; font-size: 12px; line-height: 1.55; color: var(--muted); }
+
+.confirm-notice[hidden] { display: none; }  /* el display:flex de .confirm-notice le ganaría a hidden */
+.confirm-notice--vip {
+  background: linear-gradient(135deg, #f1faf8, #f8fcfb);
+  border-color: rgba(91,196,184,.35);
+  color: var(--teal-profundo);
+}
+.confirm-notice--vip strong { color: var(--teal-tinta); }
+.confirm-notice--vip .confirm-notice-icon { color: var(--gold); }
+
+@media (max-width: 600px) {
+  .vip-campo { max-width: none; }
+}

@@ -68,7 +68,7 @@ function entradaDePedido(array $items, array $extra = []): array {
     return array_merge([
         'items' => array_map(fn($id, $q) => ['id' => $id, 'qty' => $q], array_keys($items), array_values($items)),
         'name' => 'Prueba Tienda', 'phone' => telefonoDePrueba(), 'email' => 'prueba.tienda@blue.test',
-        'note' => '', 'whatsapp' => true, 'email_reminder' => true,
+        'note' => '', 'email_reminder' => true,
     ], $extra);
 }
 
@@ -327,7 +327,6 @@ comprobar('Y el stock no queda en negativo', stockDe($db, $ultimo) === 0, (strin
 seccion('7. Estados y aviso al cliente');
 
 $carpetaCorreos = __DIR__ . '/../logs/correos';
-$carpetaWhats   = __DIR__ . '/../logs/whatsapp';
 
 $r = cambiarEstadoPedido($db, $pedidoB, 'delivered');
 comprobar('No se salta pasos: pagado no pasa directo a entregado', !$r['ok'], $r['msg']);
@@ -338,14 +337,12 @@ comprobar('Pagado → en preparación', $r['ok'] && estadoDe($db, $pedidoB) === 
 $db->prepare('UPDATE products SET stock = 5 WHERE id = ?')->execute([$pocos]);
 
 $correosAntes = archivosEn($carpetaCorreos);
-$whatsAntes   = archivosEn($carpetaWhats);
 $listaCorreos = glob($carpetaCorreos . '/*') ?: [];
 $r      = cambiarEstadoPedido($db, $pedidoB, 'ready');
 $pedido = pedidoPorId($db, $pedidoB);
 comprobar('En preparación → listo', $r['ok'] && $pedido['status'] === 'ready', $r['msg']);
 comprobar('Al quedar listo se avisa al cliente por correo', archivosEn($carpetaCorreos) === $correosAntes + 1,
     (archivosEn($carpetaCorreos) - $correosAntes) . ' correo(s) nuevos');
-comprobar('Y por WhatsApp', archivosEn($carpetaWhats) === $whatsAntes + 1, (archivosEn($carpetaWhats) - $whatsAntes) . ' mensaje(s) nuevos');
 comprobar('Queda registrado cuándo se le avisó', $pedido['ready_notified_at'] !== null && $pedido['ready_at'] !== null);
 
 $nuevos = array_values(array_diff(glob($carpetaCorreos . '/*') ?: [], $listaCorreos));
@@ -361,13 +358,12 @@ $r = cambiarEstadoPedido($db, $pedidoB, 'ready');
 comprobar('Marcarlo listo dos veces no avisa dos veces', !$r['ok'] && archivosEn($carpetaCorreos) === $correosAntes + 1);
 
 // Un cliente que no aceptó avisos no recibe nada
-$pedidoG = pedidoDePrueba($db, [$libre => 1], ['whatsapp' => false, 'email_reminder' => false]);
+$pedidoG = pedidoDePrueba($db, [$libre => 1], ['email_reminder' => false]);
 registrarPagoManualPedido($db, $pedidoG, 'Nequi', $admin);
 $correosAntes = archivosEn($carpetaCorreos);
-$whatsAntes   = archivosEn($carpetaWhats);
 $r = cambiarEstadoPedido($db, $pedidoG, 'ready');
 comprobar('Sin avisos aceptados no se envía nada y se le dice al equipo', $r['ok'] && str_contains($r['msg'], 'Avísale')
-    && archivosEn($carpetaCorreos) === $correosAntes && archivosEn($carpetaWhats) === $whatsAntes, $r['msg']);
+    && archivosEn($carpetaCorreos) === $correosAntes, $r['msg']);
 
 $r = cambiarEstadoPedido($db, $pedidoB, 'delivered');
 comprobar('Listo → entregado', $r['ok'] && estadoDe($db, $pedidoB) === 'delivered');
@@ -500,6 +496,56 @@ if ($secretoEventos === '') {
 
     [$codigo, $json] = postJson($urlWebhook, eventoWompiFirmado('PED-999999-ZZZZZZZZ', 'APPROVED', 1000.0, $secretoEventos));
     comprobar('Una referencia de pedido que no existe se ignora sin error', $codigo === 200 && ($json['ignorado'] ?? false) === true);
+}
+
+seccion('10. La tienda vive en la página de inicio (HTTP)');
+
+/** GET/POST con cookies y sin seguir redirecciones: [código, cuerpo, Location]. */
+function pedirHttp(string $url, string $cookies, ?string $cuerpo = null, array $cabeceras = []): array {
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30, CURLOPT_HEADER => true,
+        CURLOPT_FOLLOWLOCATION => false, CURLOPT_COOKIEJAR => $cookies, CURLOPT_COOKIEFILE => $cookies,
+        CURLOPT_HTTPHEADER => $cabeceras]);
+    if ($cuerpo !== null) { curl_setopt($ch, CURLOPT_POST, true); curl_setopt($ch, CURLOPT_POSTFIELDS, $cuerpo); }
+    $todo   = (string)curl_exec($ch);
+    $codigo = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $corte  = (int)curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+    preg_match('/^Location:\s*(\S+)/mi', substr($todo, 0, $corte), $m);
+    return [$codigo, substr($todo, $corte), $m[1] ?? ''];
+}
+
+if (!$apacheResponde) {
+    echo "  (se omite: Apache no responde en http://localhost/Blue)\n";
+} else {
+    $cookiesInicio = tempnam(sys_get_temp_dir(), 'blue');
+    [$codigo, $inicio] = pedirHttp('http://localhost/Blue/index.php', $cookiesInicio);
+    comprobar('La portada responde', $codigo === 200, "HTTP {$codigo}");
+    comprobar('Tiene la sección de la tienda con su carrito', str_contains($inicio, 'id="tienda"')
+        && str_contains($inicio, 'window.BLUE_TIENDA') && str_contains($inicio, 'id="cart-panel"') && str_contains($inicio, '/assets/js/tienda.js'));
+    comprobar('Muestra todos los productos activos, no solo los destacados',
+        str_contains($inicio, 'id="producto-' . $libre . '"') && str_contains($inicio, 'id="producto-' . $pocos . '"')
+        && str_contains($inicio, 'id="producto-' . $agotado . '"'));
+    comprobar('No muestra los productos inactivos', !str_contains($inicio, 'id="producto-' . $inactivo . '"'));
+    comprobar('El menú lleva a la sección, no a otra página',
+        str_contains($inicio, 'href="#tienda"') && !str_contains($inicio, 'href="/Blue/tienda.php'));
+
+    // Sin token CSRF (o con una sesión recién creada) el pedido se rechaza.
+    [$codigo] = pedirHttp('http://localhost/Blue/api/pedido_crear.php', tempnam(sys_get_temp_dir(), 'blue'),
+        json_encode(entradaDePedido([$libre => 1])), ['Content-Type: application/json', 'X-CSRF-Token: ']);
+    comprobar('Un pedido sin token CSRF se rechaza (403)', $codigo === 403, "HTTP {$codigo}");
+
+    // El pedido se envía desde la portada con el token de su propia sesión.
+    preg_match('/name="csrf-token" content="([^"]+)"/', $inicio, $m);
+    $telInicio = telefonoDePrueba();
+    [$codigo, $resp] = pedirHttp('http://localhost/Blue/api/pedido_crear.php', $cookiesInicio,
+        json_encode(entradaDePedido([$libre => 1], ['phone' => $telInicio, 'email' => ''])),
+        ['Content-Type: application/json', 'X-CSRF-Token: ' . ($m[1] ?? '')]);
+    $datosPedido = json_decode($resp, true) ?: [];
+    comprobar('Se puede hacer un pedido desde la portada', $codigo === 200 && !empty($datosPedido['order_id']), "HTTP {$codigo}");
+
+    [$codigo, , $destino] = pedirHttp('http://localhost/Blue/tienda.php', $cookiesInicio);
+    comprobar('tienda.php lleva a la sección de la portada', in_array($codigo, [301, 302], true) && $destino === '/Blue/#tienda',
+        "HTTP {$codigo} → {$destino}");
 }
 
 echo "\n" . str_repeat('═', 60) . "\n";

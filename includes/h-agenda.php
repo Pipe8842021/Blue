@@ -9,6 +9,10 @@
 require_once __DIR__ . '/h-cancelaciones.php';
 // Color de cada profesional en calendarios, listados y asignación.
 require_once __DIR__ . '/h-colores.php';
+// Fechas en español para los listados.
+require_once __DIR__ . '/h-fechas.php';
+// Completar una cita descuenta los insumos que gastan sus servicios.
+require_once __DIR__ . '/h-consumo-insumos.php';
 
 /**
  * Devuelve el HTML del badge de estado de una cita.
@@ -86,6 +90,17 @@ function sqlServiciosDeCita(): string {
                 CASE WHEN a.other_service IS NULL THEN NULL ELSE CONCAT('Otro servicio: ', a.other_service) END)";
 }
 
+/** Ids de los servicios desactivados que una cita ya tiene. */
+function serviciosInactivosDeCita(PDO $db, int $citaId): array {
+    $stmt = $db->prepare(
+        'SELECT s.id FROM appointment_services aps
+           JOIN services s ON s.id = aps.service_id
+          WHERE aps.appointment_id = ? AND s.active = 0'
+    );
+    $stmt->execute([$citaId]);
+    return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+}
+
 /**
  * Crea o actualiza una cita (con sus servicios). Calcula duración y hora de fin.
  * $forcedStaffId: si se pasa, fuerza ese profesional (panel staff). Si es null, usa el del formulario (admin).
@@ -113,6 +128,11 @@ function guardarCita(PDO $db, array $in, ?int $forcedStaffId, int $actorId): arr
         return ['ok' => false, 'msg' => 'Describe el «Otro servicio» en máximo ' . OTRO_SERVICIO_MAX_CARACTERES . ' caracteres.'];
     }
     if (!empty($services) && $otroServicio !== '')     return ['ok' => false, 'msg' => 'Elige servicios del catálogo o describe un «Otro servicio», no ambos.'];
+    // El formulario solo muestra servicios activos: los desactivados que la cita ya tenía se
+    // conservan; si no, al guardar desaparecerían junto con lo que gastaron.
+    if ($id > 0 && $otroServicio === '') {
+        $services = array_values(array_unique(array_merge($services, serviciosInactivosDeCita($db, $id))));
+    }
     if (empty($services) && $otroServicio === '')      return ['ok' => false, 'msg' => 'Selecciona al menos un servicio o describe el «Otro servicio».'];
     $date = $in['date'] ?? '';
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date))   return ['ok' => false, 'msg' => 'La fecha no es válida.'];
@@ -164,7 +184,8 @@ function guardarCita(PDO $db, array $in, ?int $forcedStaffId, int $actorId): arr
         $db->beginTransaction();
         $estadoAnterior = null;
         if ($id > 0) {
-            $anterior = $db->prepare('SELECT status FROM appointments WHERE id = ?');
+            // FOR UPDATE: si a la vez la están completando, se espera y no se descuenta dos veces.
+            $anterior = $db->prepare('SELECT status FROM appointments WHERE id = ? FOR UPDATE');
             $anterior->execute([$id]);
             $estadoAnterior = $anterior->fetchColumn() ?: null;
 
@@ -180,6 +201,8 @@ function guardarCita(PDO $db, array $in, ?int $forcedStaffId, int $actorId): arr
         foreach ($services as $sid) $ins->execute([$id, $sid]);
 
         if ($status === 'completed') registrarIngresoCita($db, $id, $actorId);
+        // Descuenta (o devuelve) los insumos según cómo quedó la cita.
+        $avisos = sincronizarInsumosDeCita($db, $id, $actorId, $estadoAnterior);
         $db->commit();
     } catch (Exception $e) {
         if ($db->inTransaction()) $db->rollBack();
@@ -190,7 +213,41 @@ function guardarCita(PDO $db, array $in, ?int $forcedStaffId, int $actorId): arr
     if ($status === 'cancelled' && $estadoAnterior !== null && $estadoAnterior !== 'cancelled') {
         registrarCancelacionDesdeEdicion($db, $id, $actorId);
     }
-    return ['ok' => true, 'msg' => 'Cita guardada correctamente.'];
+    return ['ok' => true, 'msg' => textoConAvisos('Cita guardada correctamente.', $avisos)];
+}
+
+/**
+ * Marca una cita como completada: registra el ingreso (una sola vez) y descuenta los
+ * insumos que gastan sus servicios. Es la regla común de los botones «Completar» del
+ * panel y de la profesional; los permisos (de quién es la cita) los revisa quien llama.
+ *
+ * @return array ['ok' => bool, 'msg' => string, 'avisos' => string[] (insumos por acabarse)]
+ */
+function completarCita(PDO $db, int $citaId, int $actorId): array {
+    $respuesta = fn(bool $ok, string $msg, array $avisos = []) => ['ok' => $ok, 'msg' => $msg, 'avisos' => $avisos];
+
+    try {
+        return enTransaccion($db, function () use ($db, $citaId, $actorId, $respuesta) {
+            $stmt = $db->prepare('SELECT status FROM appointments WHERE id = ? FOR UPDATE');
+            $stmt->execute([$citaId]);
+            $anterior = $stmt->fetchColumn();
+            if ($anterior === false)       return $respuesta(false, 'La cita no existe.');
+            if ($anterior === 'cancelled') return $respuesta(false, 'Una cita cancelada no se puede completar: reábrela desde «Editar cita».');
+
+            $db->prepare("UPDATE appointments SET status = 'completed' WHERE id = ?")->execute([$citaId]);
+            registrarIngresoCita($db, $citaId, $actorId);
+            $avisos = sincronizarInsumosDeCita($db, $citaId, $actorId, $anterior);
+            return $respuesta(true, 'Cita completada e ingreso registrado.', $avisos);
+        });
+    } catch (Throwable $e) {
+        error_log('[Blue] No se pudo completar la cita ' . $citaId . ': ' . $e->getMessage());
+        return $respuesta(false, 'No se pudo completar la cita. Intenta de nuevo.');
+    }
+}
+
+/** Mensaje para el usuario seguido de los avisos (insumos por acabarse), si los hay. */
+function textoConAvisos(string $mensaje, array $avisos): string {
+    return trim($mensaje . ' ' . implode(' ', $avisos));
 }
 
 /**

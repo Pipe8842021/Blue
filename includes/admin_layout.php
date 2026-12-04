@@ -21,7 +21,8 @@ $navItems = [
     ['slug' => 'dashboard',    'label' => 'Dashboard',    'href' => '/Blue/admin/',               'icon' => '<path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>'],
     ['slug' => 'appointments', 'label' => 'Citas',        'href' => '/Blue/admin/appointments.php','icon' => '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>'],
     ['slug' => 'services',     'label' => 'Servicios',    'href' => '/Blue/admin/services.php',    'icon' => '<path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/>'],
-    ['slug' => 'products',     'label' => 'Productos',    'href' => '/Blue/admin/products.php',    'icon' => '<path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/>'],
+    ['slug' => 'inventory',    'label' => 'Inventario',   'href' => '/Blue/admin/inventory.php',   'icon' => '<path d="M9 3h6"/><path d="M10 3v6.5L4.8 18a2 2 0 001.7 3h11a2 2 0 001.7-3L14 9.5V3"/><path d="M7.5 14h9"/>'],
+    ['slug' => 'products',     'label' => 'Productos','href' => '/Blue/admin/products.php',    'icon' => '<path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/>'],
     ['slug' => 'orders',       'label' => 'Pedidos',      'href' => '/Blue/admin/orders.php',      'icon' => '<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><polyline points="3 8 12 13 21 8"/><line x1="12" y1="13" x2="12" y2="21"/>'],
     ['slug' => 'clients',      'label' => 'Clientes',    'href' => '/Blue/admin/clients.php',     'icon' => '<path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/>'],
     ['slug' => 'finances',     'label' => 'Finanzas',     'href' => '/Blue/admin/finances.php',    'icon' => '<line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/>'],
@@ -44,19 +45,29 @@ try {
 } catch (Exception $e) {
     $pedidosPendientes = 0;
 }
+
+// Insumos en su mínimo o agotados. Sin la migración del inventario no se muestra.
+try {
+    require_once __DIR__ . '/h-inventario.php';
+    $insumosPorAcabarse = insumosConPocoStock($db);
+} catch (Exception $e) {
+    $insumosPorAcabarse = 0;
+}
 ?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title><?= e($pageTitle) ?> — Blue Therapy Admin</title>
+  <title><?= e($pageTitle) ?> — <?php require_once __DIR__ . '/h-negocio.php'; echo e(datoNegocio('nombre')); ?> Admin</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="/Blue/assets/css/admin.css?v=<?= @filemtime(__DIR__ . '/../assets/css/admin.css') ?>">
   <?php foreach ($extraCss as $css): ?>
   <link rel="stylesheet" href="<?= e($css) ?>">
   <?php endforeach; ?>
+  <link rel="stylesheet" href="/Blue/assets/css/m-panel.css?v=<?= @filemtime(__DIR__ . '/../assets/css/m-panel.css') ?>">
+  <?php require_once __DIR__ . '/h-negocio.php'; echo enlaceIconoNegocio(); ?>
 </head>
 <body>
 <div class="admin-wrap">
@@ -65,13 +76,16 @@ try {
 <aside class="admin-sidebar" id="adminSidebar">
 
   <div class="sidebar-logo">
+    <?php require_once __DIR__ . '/h-negocio.php';
+    [$marca1, $marca2] = partesNombreNegocio(); ?>
     <div class="sidebar-logo-mark">
-      <svg viewBox="0 0 24 24" fill="#5bc4b8"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5S13.38 11.5 12 11.5z"/></svg>
+      <?php if ($sello = selloLogoNegocio()): echo $sello; else: ?><svg viewBox="0 0 24 24" fill="#5bc4b8"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5S13.38 11.5 12 11.5z"/></svg><?php endif; ?>
     </div>
     <div class="sidebar-logo-text">
-      <div class="sidebar-logo-blue">Blue</div>
-      <div class="sidebar-logo-therapy">Therapy</div>
+      <div class="sidebar-logo-blue"><?= e($marca1) ?></div>
+      <div class="sidebar-logo-therapy"><?= e($marca2) ?></div>
     </div>
+    
   </div>
 
   <div class="sidebar-section">
@@ -89,6 +103,9 @@ try {
         <?php endif; ?>
         <?php if ($item['slug'] === 'orders' && $pedidosPendientes > 0): ?>
           <span class="sidebar-badge"><?= $pedidosPendientes ?></span>
+        <?php endif; ?>
+        <?php if ($item['slug'] === 'inventory' && $insumosPorAcabarse > 0): ?>
+          <span class="sidebar-badge" title="Insumos por acabarse"><?= $insumosPorAcabarse ?></span>
         <?php endif; ?>
       </a>
     <?php endforeach; ?>

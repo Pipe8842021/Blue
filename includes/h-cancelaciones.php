@@ -13,8 +13,7 @@
  *
  * Todas las cancelaciones hechas por personas pasan por cancelarCita() o
  * registrarCancelacionDesdeEdicion(), para que la regla del abono y los
- * avisos (equipo por campana y WhatsApp, cliente por correo y WhatsApp) sean
- * siempre los mismos.
+ * avisos (equipo por la campana, cliente por correo) sean siempre los mismos.
  */
 
 require_once __DIR__ . '/h-negocio.php';
@@ -152,7 +151,7 @@ function registrarCancelacionDesdeEdicion(PDO $db, int $citaId, ?int $actorId): 
     }
 }
 
-/** Avisos después de cancelar: equipo (campana + WhatsApp) y cliente (correo + WhatsApp). */
+/** Avisos después de cancelar: equipo (campana) y cliente (correo, si lo pidió). */
 function trasCancelarCita(PDO $db, int $citaId, string $origen, ?int $actorId, string $abono): void {
     try {
         $cita = citaConDetalle($db, $citaId);
@@ -170,14 +169,10 @@ function trasCancelarCita(PDO $db, int $citaId, string $origen, ?int $actorId, s
         avisarAlEquipo(
             $db,
             destinatariosDeCita($db, $cita['staff_id'] ? (int)$cita['staff_id'] : null, $actorId),
-            'cita_cancelada', 'Cita cancelada', $cuerpo, '/Blue/cita.php?id=' . $citaId, $citaId,
-            'cita_cancelada_equipo', [$cita['cliente_nombre'], $fecha, $hora, $quien]
+            'cita_cancelada', 'Cita cancelada', $cuerpo, '/Blue/cita.php?id=' . $citaId, $citaId
         );
 
         avisarPorCorreoSiCorresponde($db, $citaId, 'cancelada');
-        if ((int)$cita['whatsapp_reminder'] === 1 && !empty($cita['cliente_telefono'])) {
-            enviarWhatsAppPlantilla($cita['cliente_telefono'], 'cita_cancelada_cliente', [$cita['cliente_nombre'], $fecha, $hora]);
-        }
     } catch (Throwable $e) {
         error_log('[Blue] No se pudo avisar la cancelación de la cita ' . $citaId . ': ' . $e->getMessage());
     }

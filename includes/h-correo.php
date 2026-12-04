@@ -182,7 +182,7 @@ function enviarCorreo(string $paraEmail, string $paraNombre, string $asunto, str
     $c        = configCorreo();
     $metodo   = (string)($c['metodo'] ?? 'log');
     $deEmail  = (string)($c['remitente_email']  ?: 'no-responder@blue-therapy.local');
-    $deNombre = (string)($c['remitente_nombre'] ?: 'Blue Therapy');
+    $deNombre = (string)($c['remitente_nombre'] ?: datoNegocio('nombre'));
     $prefijo  = (string)($c['asunto_prefijo']   ?: '');
     $responderA = trim((string)($c['responder_a'] ?? '')) ?: null;
     $texto    = $texto ?: correoHtmlATexto($html);
@@ -265,9 +265,9 @@ function plantillaCorreo(string $tituloCorto, string $contenidoHtml, array $boto
 
     // Cabecera de marca
     . '<tr><td style="background:#1a1a1a;padding:24px 32px;text-align:center">'
-    . '<span style="font-family:Georgia,\'Times New Roman\',serif;font-style:italic;font-size:20px;color:#5bc4b8">Blue</span>'
+    . '<span style="font-family:Georgia,\'Times New Roman\',serif;font-style:italic;font-size:20px;color:#5bc4b8">' . e(partesNombreNegocio()[0]) . '</span>'
     . '<span style="font-family:\'DM Sans\',Arial,sans-serif;font-size:10px;letter-spacing:3px;color:#ffffff;'
-    . 'text-transform:uppercase;margin-left:6px">Therapy</span>'
+    . 'text-transform:uppercase;margin-left:6px">' . e(partesNombreNegocio()[1]) . '</span>'
     . '</td></tr>'
 
     // Contenido

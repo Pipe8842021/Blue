@@ -33,6 +33,7 @@ require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/h-reservas.php';
 require_once __DIR__ . '/../includes/h-pagos.php';
 require_once __DIR__ . '/../includes/h-correo.php';
+require_once __DIR__ . '/../includes/h-consumo-insumos.php';   // limpieza de lo que gastan las citas completadas
 
 // ── Utilidades de la suite ────────────────────────────────
 $resultado = ['ok' => 0, 'falla' => 0, 'omitida' => 0];
@@ -150,6 +151,12 @@ function limpiar(): void {
             $st->execute([$id]);
             $clienteId = $st->fetchColumn();
             $db->prepare('DELETE FROM finances WHERE appointment_id = ?')->execute([$id]);
+            if (inventarioDisponible($db)) {
+                // Devuelve los insumos y no deja rastro de la cita de prueba en el inventario.
+                $db->prepare("UPDATE appointments SET status = 'cancelled' WHERE id = ?")->execute([$id]);
+                sincronizarInsumosDeCita($db, (int)$id, null);
+                $db->prepare('DELETE FROM supply_movements WHERE appointment_id = ?')->execute([$id]);
+            }
             $db->prepare('DELETE FROM appointments WHERE id = ?')->execute([$id]);
             if ($clienteId) $db->prepare('DELETE FROM clients WHERE id = ?')->execute([$clienteId]);
         }

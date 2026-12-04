@@ -13,6 +13,7 @@ const svgIcono = (trazos, px) =>
   `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${trazos}</svg>`;
 const ICO_CALENDARIO = svgIcono('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>', 18);
 const ICO_RELOJ_CHICO = svgIcono('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>', 14);
+const ICO_CHECK_CHICO = svgIcono('<circle cx="12" cy="12" r="10"/><path d="M8 12l3 3 5-6"/>', 14);
 
 // ── Constants ──────────────────────────────────────────────
 // Los horarios (grilla, días abiertos y cupos) los calcula el servidor según
@@ -46,7 +47,8 @@ const booking = {
   timeStart: null,       // "HH:MM"
   timeEnd: null,         // "HH:MM"
   staffId: 0,            // profesional elegida; 0 = «cualquiera disponible»
-  name: '', phone: '', email: '', note: '', whatsapp: true, emailReminder: false
+  name: '', phone: '', email: '', note: '', emailReminder: false,
+  documentoVip: '',      // documento VIP escrito en el paso 3 (normalizado)
 };
 
 let disponibilidad      = null; // última respuesta de api/availability.php
@@ -412,7 +414,31 @@ function esOtroServicio() {
 // Con la pasarela activa se paga el abono, salvo en la valoración (no se cobra)
 // y en «Otro servicio» (lo cotiza el equipo antes de cobrar).
 function requierePago() {
-  return PAGOS.activo && !esSoloValoracion() && !esOtroServicio();
+  return PAGOS.activo && !esSoloValoracion() && !esOtroServicio() && !esVip();
+}
+
+// Escribió su documento de VIP: no paga abono y la cita entra confirmada.
+// El servidor verifica que sea de un cliente VIP con ese teléfono.
+function esVip() {
+  return booking.documentoVip !== '';
+}
+
+const DOCUMENTO_MIN = 5, DOCUMENTO_MAX = 15;
+
+// «1.023.456-78» → «102345678» (igual que normalizarDocumento() en PHP).
+function normalizarDocumentoVip(texto) {
+  return String(texto || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+// Texto del botón del paso 3 y nombre del paso 4 según haya o no algo que pagar.
+function actualizarTextosDePago() {
+  const etiqueta = document.querySelector('#ps-4 .progress-label');
+  if (etiqueta && PAGOS.activo) etiqueta.textContent = requierePago() ? 'Pago' : 'Confirmación';
+  if (booking.step === 3) {
+    document.getElementById('btn-next-label').textContent = esVip()
+      ? 'Confirmar reserva VIP'
+      : (requierePago() ? 'Continuar al pago' : 'Confirmar reserva');
+  }
 }
 
 // Nombres para los resúmenes: los del catálogo, o el texto del cliente.
@@ -495,8 +521,7 @@ function aplicarReglaValoracion(card, checked) {
   if (aviso) aviso.hidden = !bloquear;
 
   // El último paso se llama "Pago" solo si de verdad hay algo que pagar.
-  const etiqueta = document.querySelector('#ps-4 .progress-label');
-  if (etiqueta && PAGOS.activo) etiqueta.textContent = requierePago() ? 'Pago' : 'Confirmación';
+  actualizarTextosDePago();
 }
 
 function updateSelectionBar() {
@@ -601,6 +626,14 @@ function validateStep3() {
     clearFieldError('f-phone');
   }
 
+  const documentoVip = normalizarDocumentoVip(document.getElementById('f-vip')?.value);
+  if (documentoVip && (documentoVip.length < DOCUMENTO_MIN || documentoVip.length > DOCUMENTO_MAX)) {
+    showFieldError('f-vip', `Revisa tu documento: entre ${DOCUMENTO_MIN} y ${DOCUMENTO_MAX} números o letras`);
+    ok = false;
+  } else {
+    clearFieldError('f-vip');
+  }
+
   return ok;
 }
 
@@ -610,11 +643,11 @@ function guardarDatosContacto() {
   booking.phone    = document.getElementById('f-phone').value.trim();
   booking.email    = document.getElementById('f-email').value.trim();
   booking.note     = document.getElementById('f-note').value.trim();
-  booking.whatsapp = document.getElementById('f-whatsapp').checked;
   // Sin correo escrito el checkbox queda oculto (o no existe si la pasarela
   // de correo no está activa): en ambos casos no hay a dónde avisar.
   const chkCorreo = document.getElementById('f-email-reminder');
   booking.emailReminder = !!(booking.email && chkCorreo && chkCorreo.checked);
+  booking.documentoVip = normalizarDocumentoVip(document.getElementById('f-vip')?.value);
 }
 
 // Cuerpo que esperan api/book.php y api/pago_iniciar.php.
@@ -630,8 +663,8 @@ function datosReserva() {
     phone:          booking.phone,
     email:          booking.email,
     note:           booking.note,
-    whatsapp:       booking.whatsapp,
     email_reminder: booking.emailReminder,
+    documento_vip:  booking.documentoVip,
   };
 }
 
@@ -768,7 +801,8 @@ async function submitBooking() {
 
     if (data.success) {
       cacheDisponibilidad = ''; // el horario ya quedó tomado
-      buildConfirmDetails(data.staff_nombre || '');
+      buildConfirmDetails(data.staff_nombre || '', data.vip === true);
+      mostrarResultadoVip(data.vip === true);
 
       // Enlace privado con el que el cliente consulta su cita cuando quiera.
       const enlace = document.getElementById('s4-status-link');
@@ -790,8 +824,19 @@ async function submitBooking() {
   }
 }
 
+// VIP: la cita ya quedó confirmada; si no, es una solicitud que confirma el equipo.
+function mostrarResultadoVip(esCitaVip) {
+  document.getElementById('s4-success-title').textContent = esCitaVip ? '¡Cita confirmada!' : '¡Solicitud enviada!';
+  document.getElementById('s4-success-sub').textContent   = esCitaVip
+    ? 'Tu cita VIP quedó confirmada. A continuación el resumen:'
+    : 'Hemos recibido tu solicitud de cita. A continuación el resumen:';
+  document.getElementById('s4-aviso-vip').hidden       = !esCitaVip;
+  document.getElementById('s4-aviso-pendiente').hidden = esCitaVip;
+}
+
 // staffNombre: quién atiende, según el servidor (vacío en modo general).
-function buildConfirmDetails(staffNombre = '') {
+// esCitaVip: la cita ya quedó confirmada (cliente VIP, sin abono).
+function buildConfirmDetails(staffNombre = '', esCitaVip = false) {
   const d = document.getElementById('s4-details');
   const svcNames = nombresServicios().map(escHtml).join(', ');
   const filaProfesional = staffNombre
@@ -821,7 +866,9 @@ function buildConfirmDetails(staffNombre = '') {
     </div>
     <div class="cd-item">
       <span class="cd-label">Estado</span>
-      <span class="cd-value" style="color:#d97706;display:inline-flex;align-items:center;gap:6px">${ICO_RELOJ_CHICO} Pendiente de confirmación</span>
+      ${esCitaVip
+        ? '<span class="cd-value" style="color:#059669;display:inline-flex;align-items:center;gap:6px">' + ICO_CHECK_CHICO + ' Confirmada</span>'
+        : '<span class="cd-value" style="color:#d97706;display:inline-flex;align-items:center;gap:6px">' + ICO_RELOJ_CHICO + ' Pendiente de confirmación</span>'}
     </div>`;
 }
 
@@ -947,9 +994,8 @@ function goToStep(n) {
   }
 
   btnNext.style.display = '';
-  btnLabel.textContent  = n === 3
-    ? (requierePago() ? 'Continuar al pago' : 'Confirmar reserva')
-    : 'Continuar';
+  btnLabel.textContent  = 'Continuar';
+  actualizarTextosDePago(); // en el paso 3: «Continuar al pago», «Confirmar reserva» o la VIP
   acciones.style.display = 'flex';
   updateNextBtn();
 
@@ -1038,6 +1084,28 @@ document.getElementById('f-phone')?.addEventListener('blur', function () {
 // Aparece/desaparece junto con lo que escriba en el correo (incluye el
 // autocompletado del navegador, que dispara 'input' igual que si tecleara).
 document.getElementById('f-email')?.addEventListener('input', actualizarToggleCorreo);
+
+// Documento VIP: se despliega a pedido y cambia el botón a «Confirmar reserva VIP».
+document.getElementById('vip-abrir')?.addEventListener('click', function () {
+  const campo   = document.getElementById('vip-campo');
+  const abierto = campo.hidden;
+  campo.hidden = !abierto;
+  this.setAttribute('aria-expanded', String(abierto));
+  if (abierto) {
+    document.getElementById('f-vip').focus();
+  } else {
+    document.getElementById('f-vip').value = '';
+    booking.documentoVip = '';
+    clearFieldError('f-vip');
+    actualizarTextosDePago();
+  }
+});
+
+document.getElementById('f-vip')?.addEventListener('input', function () {
+  booking.documentoVip = normalizarDocumentoVip(this.value);
+  clearFieldError('f-vip');
+  actualizarTextosDePago();
+});
 
 // ── Category filter tabs ───────────────────────────────────
 function initServiceFilters() {

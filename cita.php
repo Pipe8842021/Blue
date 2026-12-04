@@ -20,6 +20,7 @@ require_once __DIR__ . '/includes/h-pagos.php';
 require_once __DIR__ . '/includes/h-negocio.php';
 require_once __DIR__ . '/includes/h-cancelaciones.php';
 require_once __DIR__ . '/includes/h-iconos.php';
+require_once __DIR__ . '/includes/h-consumo-insumos.php';
 
 header('X-Frame-Options: DENY');
 header('X-Content-Type-Options: nosniff');
@@ -111,7 +112,7 @@ if (empty($noEncontrada)) {
         $volver = '/Blue/cita.php?id=' . $citaId;
 
         if (!$esPersonal || !$puedeRegistrar) {
-            setFlash('error', 'No tienes permiso para registrar pagos de esta cita.');
+            setFlash('error', 'No tienes permiso para modificar esta cita.');
             header('Location: ' . $volver); exit;
         }
         if (!verifyCsrf($_POST['csrf_token'] ?? '')) {
@@ -146,6 +147,12 @@ if (empty($noEncontrada)) {
                     ? marcarAbonoPorDevolver($db, $pagoId, $citaId)
                     : registrarDevolucionAbono($db, $pagoId, $citaId, (int)$usuario['id']);
                 setFlash($r['ok'] ? 'success' : 'error', $r['msg']);
+                break;
+
+            // Cantidad real de insumos gastada en la cita (h-consumo-insumos.php).
+            case 'guardar_insumos':
+                $r = ajustarConsumoDeCita($db, $citaId, $_POST, (int)$usuario['id']);
+                setFlash($r['ok'] ? 'success' : 'error', trim($r['msg'] . ' ' . implode(' ', $r['avisos'])));
                 break;
         }
         header('Location: ' . $volver); exit;
@@ -199,24 +206,30 @@ $flash = getFlash();
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title><?= empty($noEncontrada) ? 'Cita #' . (int)$citaId : 'Cita no encontrada' ?> — Blue Therapy</title>
+  <title><?= empty($noEncontrada) ? 'Cita #' . (int)$citaId : 'Cita no encontrada' ?> — <?= e(datoNegocio('nombre')) ?></title>
+  <?= enlaceIconoNegocio() ?>
   <meta name="robots" content="noindex">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/Blue/assets/css/booking.css?v=<?= @filemtime(__DIR__ . '/assets/css/booking.css') ?>">
+  <?php if (!empty($esPersonal)): ?>
+  <link rel="stylesheet" href="/Blue/assets/css/m-inventario.css?v=<?= @filemtime(__DIR__ . '/assets/css/m-inventario.css') ?>">
+  <?php endif; ?>
 </head>
 <body class="booking-page">
 
 <nav class="pago-nav">
   <a href="/Blue/" class="pago-nav-brand">
+    <?php [$marca1, $marca2] = partesNombreNegocio(); ?>
     <span class="pago-nav-mark">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="#5bc4b8"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5S13.38 11.5 12 11.5z"/></svg>
+      <?php if ($sello = selloLogoNegocio()): echo $sello; else: ?><svg width="20" height="20" viewBox="0 0 24 24" fill="#5bc4b8"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5S13.38 11.5 12 11.5z"/></svg><?php endif; ?>
     </span>
     <span>
-      <span class="pago-nav-name">Blue</span>
-      <span class="pago-nav-sub">THERAPY</span>
+      <span class="pago-nav-name"><?= e($marca1) ?></span>
+      <span class="pago-nav-sub"><?= e(mb_strtoupper($marca2)) ?></span>
     </span>
+    
   </a>
   <a href="/Blue/" class="pago-nav-link">Volver al inicio</a>
 </nav>
@@ -339,10 +352,6 @@ $flash = getFlash();
             <span class="pago-detalle-valor"><?= e($cita['cliente_correo']) ?></span>
           </div>
         <?php endif; ?>
-        <div class="pago-detalle-fila">
-          <span class="pago-detalle-label">Recordatorio por WhatsApp</span>
-          <span class="pago-detalle-valor"><?= (int)$cita['whatsapp_reminder'] === 1 ? 'Activado' : 'Desactivado' ?></span>
-        </div>
       </div>
     </div>
 
@@ -610,6 +619,8 @@ $flash = getFlash();
         <?php endif; ?>
       </div>
 
+      <?php if ($cita['status'] === 'completed' && inventarioDisponible($db)) require __DIR__ . '/includes/_cita_insumos.php'; ?>
+
       <!-- Notas internas -->
       <div class="cita-bloque cita-bloque--staff">
         <h2 class="cita-bloque-titulo">Notas internas</h2>
@@ -628,11 +639,13 @@ $flash = getFlash();
           <input type="text" id="enlaceCliente" value="<?= e($enlaceCliente) ?>" readonly onclick="this.select()">
           <button type="button" id="btnCopiarEnlace">Copiar</button>
         </div>
+        <?php if ($waCliente = formatearTelefonoWhatsapp((string)$cita['cliente_telefono'])): ?>
         <a class="cita-wa"
-           href="https://wa.me/<?= e(preg_replace('/\D+/', '', $cita['cliente_telefono'])) ?>?text=<?= rawurlencode('Hola ' . $cita['cliente_nombre'] . ', aquí puedes ver el estado de tu cita en Blue Therapy: ' . $enlaceCliente) ?>"
+           href="https://wa.me/<?= e($waCliente) ?>?text=<?= rawurlencode('Hola ' . $cita['cliente_nombre'] . ', aquí puedes ver el estado de tu cita en ' . datoNegocio('nombre') . ': ' . $enlaceCliente) ?>"
            target="_blank" rel="noopener">
           Enviar por WhatsApp a <?= e($cita['cliente_telefono']) ?>
         </a>
+        <?php endif; ?>
       </div>
 
     <?php else: ?>

@@ -5,7 +5,7 @@
 // Un solo lugar para lo que se muestra en el sitio público, el wizard
 // de reservas, la vista de estado de la cita y los correos al cliente.
 //
-// Meta (WhatsApp) y Wompi comparan estos datos con los documentos del
+// Wompi compara estos datos con los documentos del
 // negocio: nombre, dirección y teléfono deben quedar EXACTAMENTE igual
 // que en la Cámara de Comercio.
 //
@@ -19,6 +19,26 @@ return [
     'correo'    => 'info@bluetherapy.com',
     'direccion' => 'Calle Principal #123, Centro Comercial Blue',
     'horario'   => 'Lun – Sáb · 8:00 am – 7:00 pm',
+
+    // ── Redes (enlace completo; vacío = no se muestra) ────────
+    'instagram' => '',
+    'facebook'  => '',
+    'tiktok'    => '',
+
+    // ── Datos legales (página legal.php); vacíos = «pendiente de publicar» ──
+    'razon_social' => '',
+    'nit'          => '',
+    'permisos'     => '',   // texto libre, un permiso por renglón
+
+    // ── Marca y portada ──────────────────────────────────────
+    // Todo esto se edita desde el panel (Configuración); aquí solo quedan
+    // los valores de fábrica. `logo` es el archivo subido (vacío = por defecto).
+    'logo'               => '',
+    'hero_etiqueta'      => 'Tu momento de bienestar te espera',
+    'hero_titulo'        => 'Reserva tu momento de',
+    'hero_destacado'     => 'bienestar',
+    'hero_texto'         => 'Descubre una experiencia única de relajación y belleza. Tratamientos personalizados con la más alta tecnología para realzar tu belleza natural.',
+    'lema'               => 'Centro especializado en tratamientos estéticos y bienestar. Tu transformación empieza aquí.',
 
     // ── Política de cancelación ──────────────────────────────
     // El cliente puede cancelar desde su enlace hasta estas horas antes de la

@@ -3,6 +3,7 @@ require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/session.php';
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/h-pedidos.php';
+require_once __DIR__ . '/../includes/h-fechas.php';
 
 requireRole('admin', '/Blue/login.php');
 $db = getDB();
@@ -39,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($pedido && $pedido['status'] === 'ready' && avisarPedidoAlCliente($db, $pedidoId, 'listo')) {
                     setFlash('success', 'Aviso reenviado al cliente.');
                 } else {
-                    setFlash('error', 'No se pudo avisar: el cliente no dejó correo ni WhatsApp para avisos. Escríbele tú.');
+                    setFlash('error', 'No se pudo avisar por correo. Escríbele tú desde «Escribir por WhatsApp».');
                 }
                 break;
         }
@@ -70,7 +71,7 @@ require_once __DIR__ . '/../includes/admin_layout.php';
 
 /** "02 nov 2026 · 3:05 PM" o un guion si no hay fecha. */
 function fechaHoraPedido(?string $fecha): string {
-    return $fecha ? date('d M Y', strtotime($fecha)) . ' · ' . date('g:i A', strtotime($fecha)) : '—';
+    return $fecha ? fechaCorta($fecha) . ' · ' . date('g:i A', strtotime($fecha)) : '—';
 }
 ?>
 
@@ -78,7 +79,7 @@ function fechaHoraPedido(?string $fecha): string {
     $items  = itemsDePedido($db, (int)$pedido['id']);
     $pagos  = pagosDePedido($db, (int)$pedido['id']);
     $estado = $pedido['status'];
-    $numeroWa = telefonoWhatsapp((string)$pedido['cliente_telefono']);
+    $numeroWa = formatearTelefonoWhatsapp((string)$pedido['cliente_telefono']);
     $mensajeWa = 'Hola ' . $pedido['cliente_nombre'] . ', te escribimos de ' . datoNegocio('nombre')
                . ' sobre tu pedido #' . $pedido['id'] . '.';
     if ($estado === 'ready') {
@@ -161,9 +162,9 @@ function fechaHoraPedido(?string $fecha): string {
         <?php endif; ?>
         <div class="ord-avisos">
           Avisos:
-          <?= (int)$pedido['email_reminder'] === 1 ? '<span class="pill">Correo</span>' : '' ?>
-          <?= (int)$pedido['whatsapp_reminder'] === 1 ? '<span class="pill">WhatsApp</span>' : '' ?>
-          <?= ((int)$pedido['email_reminder'] + (int)$pedido['whatsapp_reminder']) === 0 ? '<span class="pill pill-muted">Ninguno: avísale tú</span>' : '' ?>
+          <?= (int)$pedido['email_reminder'] === 1
+                ? '<span class="pill">Correo</span>'
+                : '<span class="pill pill-muted">Ninguno: avísale tú</span>' ?>
         </div>
         <div class="ord-avisos">Entrega: <strong><?= $pedido['delivery_type'] === 'pickup' ? 'Recoge en el centro' : 'Envío a domicilio' ?></strong></div>
       </div>

@@ -172,7 +172,8 @@ $saldoPendiente = ($pago && $cita)
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Resultado del pago — Blue Therapy</title>
+  <title>Resultado del pago — <?= e(datoNegocio('nombre')) ?></title>
+  <?= enlaceIconoNegocio() ?>
   <meta name="robots" content="noindex">
   <?php if ($estado === 'pending'): ?>
   <!-- Los pagos por PSE se acreditan con demora: la página se refresca sola. -->
@@ -187,13 +188,15 @@ $saldoPendiente = ($pago && $cita)
 
 <nav class="pago-nav">
   <a href="/Blue/" class="pago-nav-brand">
+    <?php [$marca1, $marca2] = partesNombreNegocio(); ?>
     <span class="pago-nav-mark">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="#5bc4b8"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5S13.38 11.5 12 11.5z"/></svg>
+      <?php if ($sello = selloLogoNegocio()): echo $sello; else: ?><svg width="20" height="20" viewBox="0 0 24 24" fill="#5bc4b8"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5S13.38 11.5 12 11.5z"/></svg><?php endif; ?>
     </span>
     <span>
-      <span class="pago-nav-name">Blue</span>
-      <span class="pago-nav-sub">THERAPY</span>
+      <span class="pago-nav-name"><?= e($marca1) ?></span>
+      <span class="pago-nav-sub"><?= e(mb_strtoupper($marca2)) ?></span>
     </span>
+    
   </a>
   <a href="/Blue/" class="pago-nav-link">Volver al inicio</a>
 </nav>

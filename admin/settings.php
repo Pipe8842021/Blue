@@ -5,6 +5,8 @@ require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/h-pagos.php';
 require_once __DIR__ . '/../includes/h-correo.php';
 require_once __DIR__ . '/../includes/h-colores.php';   // color de cada persona del equipo
+require_once __DIR__ . '/../includes/h-ajustes.php';   // datos del negocio, portada, reglas y logo
+require_once __DIR__ . '/../includes/h-fechas.php';
 
 // Cabeceras de seguridad — página de credenciales/usuarios del panel.
 header('X-Frame-Options: DENY');
@@ -104,11 +106,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             case 'probar_correo':
                 // Se envía a la cuenta del admin que está probando, no a un cliente real.
-                $asunto = 'Correo de prueba — Blue Therapy';
+                $asunto = 'Correo de prueba — ' . datoNegocio('nombre');
                 $html   = plantillaCorreo('Correo de prueba', '<h1 style="font-family:Georgia,serif;'
                     . 'font-size:22px;margin:0 0 10px;color:#1a1a1a">Este es un correo de prueba</h1>'
                     . '<p style="margin:0;font-size:14px;line-height:1.6;color:#555">Si lo estás leyendo en tu bandeja de '
-                    . 'entrada, la configuración de correo de Blue Therapy quedó lista para avisar a los clientes.</p>'
+                    . 'entrada, la configuración de correo de ' . e(datoNegocio('nombre')) . ' quedó lista para avisar a los clientes.</p>'
                     . '<p style="margin:16px 0 0;font-size:12.5px;color:#999">Enviado a ' . e($me['email']) . ' el '
                     . e(date('d/m/Y \\a \\l\\a\\s g:i A')) . '.</p>');
                 $enviado = enviarCorreo($me['email'], $me['name'], $asunto, $html);
@@ -121,16 +123,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     setFlash('error', 'No se pudo enviar el correo de prueba. Revisa la configuración en config/mail.local.php.');
                 }
                 break;
+
+            case 'ajustes':   // datos del negocio, portada o reglas
+                $grupo = (string)($_POST['grupo'] ?? '');
+                $r = guardarAjustes($db, $grupo, $_POST, (int)$me['id']);
+                // Con errores se guarda lo escrito para volver a mostrarlo.
+                if (!$r['ok']) $_SESSION['ajustes_borrador'] = ['grupo' => $grupo, 'datos' => array_filter($_POST, 'is_scalar'), 'errores' => $r['errores']];
+                setFlash($r['ok'] ? 'success' : 'error', $r['msg']);
+                $_POST['tab'] = isset(camposAjustes()[$grupo]) ? $grupo : 'negocio';
+                break;
+
+            case 'logo_subir':
+            case 'logo_quitar':
+                $r = $action === 'logo_subir'
+                    ? guardarLogoNegocio($db, $_FILES['logo'] ?? [], (int)$me['id'])
+                    : quitarLogoNegocio($db, (int)$me['id']);
+                setFlash($r['ok'] ? 'success' : 'error', $r['msg']);
+                $_POST['tab'] = 'marca';
+                break;
         }
     } catch (PDOException $e) {
         if ($e->getCode() === '23000') setFlash('error', 'Ese correo ya está registrado.');
         else setFlash('error', 'Ocurrió un error al guardar.');
     }
-    header('Location: /Blue/admin/settings.php?tab=' . ($_POST['tab'] ?? 'profile')); exit;
+    header('Location: /Blue/admin/settings.php?tab=' . rawurlencode((string)($_POST['tab'] ?? 'negocio'))); exit;
 }
 
 // ── Datos ─────────────────────────────────────────────────
-$tab   = $_GET['tab'] ?? 'profile';
+$tab   = $_GET['tab'] ?? 'negocio';
 $staff = $db->query("SELECT * FROM users ORDER BY role, name")->fetchAll();
 $colores = coloresProfesionales($db);   // asigna color a quien aún no tiene
 
@@ -175,11 +195,41 @@ if ($tab === 'payments') {
 
 $pageTitle  = 'Configuración';
 $activePage = 'settings';
-$extraCss   = ['/Blue/assets/css/m-finanzas.css'];
+$extraCss   = ['/Blue/assets/css/m-finanzas.css',
+               '/Blue/assets/css/m-ajustes.css?v=' . @filemtime(__DIR__ . '/../assets/css/m-ajustes.css')];
 require_once __DIR__ . '/../includes/admin_layout.php';
 
 // ── Categorías de configuración (agregar aquí para escalar el módulo) ──
+$grupos = [
+    'El negocio'      => ['negocio', 'marca', 'inicio', 'reglas'],
+    'Equipo y cobros' => ['team', 'payments', 'mail'],
+    'Tu cuenta'       => ['profile', 'security'],
+];
 $sections = [
+    'negocio' => [
+        'label'    => 'Datos del negocio',
+        'desc'     => 'Nombre, contacto y redes',
+        'icon'     => '<path d="M3 21h18"/><path d="M5 21V5a2 2 0 012-2h10a2 2 0 012 2v16"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M10 21v-5h4v5"/>',
+        'critical' => false,
+    ],
+    'marca' => [
+        'label'    => 'Logo',
+        'desc'     => 'La imagen de tu marca',
+        'icon'     => '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
+        'critical' => false,
+    ],
+    'inicio' => [
+        'label'    => 'Página de inicio',
+        'desc'     => 'Portada y pie',
+        'icon'     => '<path d="M3 12l2-2 7-7 7 7 2 2"/><path d="M5 10v10a1 1 0 001 1h12a1 1 0 001-1V10"/>',
+        'critical' => false,
+    ],
+    'reglas' => [
+        'label'    => 'Reservas y tienda',
+        'desc'     => 'Cancelación y tiempos',
+        'icon'     => '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/>',
+        'critical' => false,
+    ],
     'profile' => [
         'label'    => 'Mi cuenta',
         'desc'     => 'Nombre, correo y teléfono',
@@ -211,14 +261,19 @@ $sections = [
         'critical' => false,
     ],
 ];
-if (!isset($sections[$tab])) { $tab = 'profile'; }
+if (!is_string($tab) || !isset($sections[$tab])) { $tab = 'negocio'; }
+
+// Lo que se escribió en un formulario rechazado (se muestra una sola vez).
+$borrador = $_SESSION['ajustes_borrador'] ?? null;
+unset($_SESSION['ajustes_borrador']);
 ?>
 
 <div class="page-head">
   <div>
     <h2>Configuración</h2>
-    <p>Gestiona tu cuenta, la seguridad del acceso y el equipo del panel</p>
+    <p>Los datos de tu negocio, tu marca, el equipo y tu cuenta</p>
   </div>
+  <a href="/Blue/" target="_blank" rel="noopener" class="btn">Ver cómo queda el sitio</a>
 </div>
 
 <div class="settings-shell">
@@ -229,27 +284,38 @@ if (!isset($sections[$tab])) { $tab = 'profile'; }
       <input type="search" class="settings-search" id="settingsSearch"
              placeholder="Buscar configuración…" aria-label="Buscar configuración">
     </div>
-    <?php foreach ($sections as $key => $s): ?>
-      <a href="?tab=<?= $key ?>"
-         class="settings-nav-item <?= $tab === $key ? 'active' : '' ?>"
-         data-search="<?= e(mb_strtolower($s['label'] . ' ' . $s['desc'])) ?>">
-        <span class="settings-nav-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><?= $s['icon'] ?></svg>
-        </span>
-        <span class="settings-nav-text">
-          <span class="settings-nav-label">
-            <?= e($s['label']) ?>
-            <?php if ($s['critical']): ?><span class="settings-nav-critical-dot" title="Configuración sensible"></span><?php endif; ?>
-          </span>
-          <span class="settings-nav-desc"><?= e($s['desc']) ?></span>
-        </span>
-      </a>
+    <?php foreach ($grupos as $grupo => $claves): ?>
+      <div class="aj-nav-grupo">
+        <p class="aj-nav-titulo"><?= e($grupo) ?></p>
+        <?php foreach ($claves as $key): $s = $sections[$key]; ?>
+          <a href="?tab=<?= $key ?>"
+             class="settings-nav-item <?= $tab === $key ? 'active' : '' ?>"
+             <?= $tab === $key ? 'aria-current="page"' : '' ?>
+             data-search="<?= e(mb_strtolower($grupo . ' ' . $s['label'] . ' ' . $s['desc'])) ?>">
+            <span class="settings-nav-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><?= $s['icon'] ?></svg>
+            </span>
+            <span class="settings-nav-text">
+              <span class="settings-nav-label">
+                <?= e($s['label']) ?>
+                <?php if ($s['critical']): ?><span class="settings-nav-critical-dot" title="Configuración sensible"></span><?php endif; ?>
+              </span>
+              <span class="settings-nav-desc"><?= e($s['desc']) ?></span>
+            </span>
+          </a>
+        <?php endforeach; ?>
+      </div>
     <?php endforeach; ?>
     <p class="settings-nav-empty" id="settingsNavEmpty" hidden>Sin resultados</p>
   </nav>
 
   <!-- ══════ CONTENIDO ══════ -->
   <div class="settings-content">
+
+<?php
+if (isset(camposAjustes()[$tab])) require __DIR__ . '/../includes/_ajustes_formulario.php';
+if ($tab === 'marca')             require __DIR__ . '/../includes/_ajustes_marca.php';
+?>
 
 <!-- ══════ MI CUENTA ══════ -->
 <?php if ($tab === 'profile'): ?>
@@ -350,27 +416,26 @@ if (!isset($sections[$tab])) { $tab = 'profile'; }
   </div>
   <div class="card"><div class="card-body--flush">
     <div class="table-wrap">
-      <table class="data-table">
-        <thead><tr><th>Usuario</th><th>Correo</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead>
+      <table class="data-table aj-equipo">
+        <thead><tr><th>Persona</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead>
         <tbody>
         <?php foreach ($staff as $u): ?>
           <tr style="<?= $u['active'] ? '' : 'opacity:.55' ?>">
             <td>
               <div class="client-cell">
                 <?php $colorU = colorDeProfesional($colores, (int)$u['id']); ?>
-                <div class="client-avatar" style="background:<?= e($colorU) ?>;color:<?= e(colorTextoSobre($colorU)) ?>"><?= mb_substr($u['name'], 0, 1) ?></div>
+                <div class="client-avatar" style="background:<?= e($colorU) ?>;color:<?= e(colorTextoSobre($colorU)) ?>"><?= e(mb_substr($u['name'], 0, 1)) ?></div>
                 <div>
                   <div class="client-name"><?= e($u['name']) ?><?= $u['id']==$me['id']?' <span class="pill pill-muted">tú</span>':'' ?></div>
-                  <?php if ($u['phone']): ?><div class="client-phone"><?= e($u['phone']) ?></div><?php endif; ?>
+                  <div class="client-phone aj-correo"><?= e($u['email']) ?><?= $u['phone'] ? ' · ' . e($u['phone']) : '' ?></div>
                 </div>
               </div>
             </td>
-            <td><?= e($u['email']) ?></td>
-            <td><span class="pill"><?= $u['role']==='admin'?'Administrador':'Staff' ?></span></td>
+            <td><span class="pill"><?= $u['role']==='admin'?'Administrador':'Profesional' ?></span></td>
             <td><?= $u['active'] ? '<span class="badge badge-confirmed">Activo</span>' : '<span class="badge badge-cancelled">Inactivo</span>' ?></td>
             <td>
               <div class="action-btns">
-                <button class="btn-action" onclick='editStaff(<?= json_encode(["id"=>$u["id"],"name"=>$u["name"],"email"=>$u["email"],"phone"=>$u["phone"],"role"=>$u["role"],"color"=>$colorU], JSON_HEX_APOS|JSON_HEX_QUOT) ?>)'>Editar</button>
+                <button class="btn-action" onclick="editStaff(<?= e(json_encode(["id"=>$u["id"],"name"=>$u["name"],"email"=>$u["email"],"phone"=>$u["phone"],"role"=>$u["role"],"color"=>$colorU])) ?>)">Editar</button>
                 <?php if ($u['role'] === 'staff'): ?>
                   <a class="btn-action" href="/Blue/admin/agenda_personal.php?id=<?= (int)$u['id'] ?>">Agenda</a>
                 <?php endif; ?>
@@ -705,7 +770,7 @@ if (!isset($sections[$tab])) { $tab = 'profile'; }
                 <td><?= e($pg['cliente']) ?></td>
                 <td style="font-size:12px;color:var(--muted)">
                   <a class="fin-cita-link" href="/Blue/cita.php?id=<?= (int)$pg['appointment_id'] ?>">#<?= (int)$pg['appointment_id'] ?></a>
-                  · <?= e(date('d M Y', strtotime($pg['cita_fecha']))) ?>
+                  · <?= e(fechaCorta($pg['cita_fecha'])) ?>
                   <?= e(formatTime($pg['cita_hora'])) ?>
                 </td>
                 <td style="font-weight:600"><?= e(formatPrice((float)$pg['amount'])) ?></td>
@@ -932,6 +997,10 @@ if (!isset($sections[$tab])) { $tab = 'profile'; }
       if (match) visible++;
     });
     empty.hidden = visible !== 0;
+    // Un grupo sin coincidencias esconde también su título.
+    document.querySelectorAll('.aj-nav-grupo').forEach(grupo => {
+      grupo.hidden = !Array.from(grupo.querySelectorAll('.settings-nav-item')).some(el => el.style.display !== 'none');
+    });
   });
 }());
 

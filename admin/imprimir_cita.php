@@ -34,7 +34,7 @@ $fechaLarga = formatDate($cita['date']);
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <title>Cita #<?= (int)$cita['id'] ?> — Blue Therapy</title>
+  <title>Cita #<?= (int)$cita['id'] ?> — <?= e(datoNegocio('nombre')) ?></title>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=DM+Sans:wght@400;500;600;700&display=swap');
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -65,7 +65,7 @@ $fechaLarga = formatDate($cita['date']);
 <body>
   <div class="sheet">
     <div class="head">
-      <div class="brand"><b>Blue</b> <span>Therapy</span></div>
+      <div class="brand"><?= marcaEnLinea(44) ?></div>
       <div class="doc-id">Comprobante de cita<strong>#<?= (int)$cita['id'] ?></strong></div>
     </div>
 
@@ -86,7 +86,7 @@ $fechaLarga = formatDate($cita['date']);
       <tr class="total"><td class="k">Total</td><td class="v"><?= formatPrice((float)$cita['total_price']) ?></td></tr>
     </table>
 
-    <div class="foot">Gracias por confiar en Blue Therapy · Este documento es un comprobante interno de la cita.</div>
+    <div class="foot">Gracias por confiar en <?= e(datoNegocio('nombre')) ?> · Este documento es un comprobante interno de la cita.</div>
   </div>
 
   <div class="actions">

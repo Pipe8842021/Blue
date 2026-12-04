@@ -197,7 +197,8 @@ ingreso reflejado en finanzas.
 
 ### 🚧 Próximas fases (oportunidades de ampliación)
 - **Panel completo del Staff** (agenda personal, sus citas, su desempeño).
-- **Recordatorios automáticos por WhatsApp** (hoy es un enlace manual + bandera de recordatorio).
+- **Recordatorios automáticos por WhatsApp:** en pausa. La API de Meta exige Cámara de Comercio; hoy
+  WhatsApp se usa con enlaces que envía una persona del equipo.
 - **Notificaciones por correo** al confirmar o cancelar.
 - **Reportes avanzados** y exportación a Excel/PDF (ingresos por servicio, por profesional, etc.).
 - **Pagos en línea / anticipos** (pasarela de pago).

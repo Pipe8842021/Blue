@@ -108,7 +108,7 @@ require_once __DIR__ . '/../includes/admin_layout.php';
                       <?php if ((int)$p['featured'] === 1): ?>
                         <span class="svc-featured">
                           <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 2l2.9 6.1 6.6.9-4.8 4.7 1.2 6.7L12 17.2 6.1 20.4l1.2-6.7L2.5 9l6.6-.9z"/></svg>
-                          En inicio
+                          Destacado
                         </span>
                       <?php endif; ?>
                     </div>
@@ -143,7 +143,7 @@ require_once __DIR__ . '/../includes/admin_layout.php';
                       <input type="hidden" name="id" value="<?= (int)$p['id'] ?>">
                       <input type="hidden" name="csrf_token" value="<?= e(csrfToken()) ?>">
                       <button type="submit" class="rowmenu-item <?= $p['featured'] ? '' : 'primary' ?>">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15 8.5 22 9.3 17 14 18.2 21 12 17.6 5.8 21 7 14 2 9.3 9 8.5 12 2"/></svg><?= $p['featured'] ? 'Quitar de inicio' : 'Mostrar en inicio' ?></button>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15 8.5 22 9.3 17 14 18.2 21 12 17.6 5.8 21 7 14 2 9.3 9 8.5 12 2"/></svg><?= $p['featured'] ? 'Quitar destacado' : 'Destacar' ?></button>
                     </form>
 
                     <form method="POST">
@@ -229,7 +229,7 @@ require_once __DIR__ . '/../includes/admin_layout.php';
           <div class="form-field full">
             <label class="svc-check">
               <input type="checkbox" name="featured" id="prd_featured" value="1">
-              Mostrar en la página de inicio
+              Destacado: sale primero en la tienda de la página de inicio
             </label>
           </div>
         </div>

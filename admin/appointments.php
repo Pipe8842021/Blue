@@ -4,6 +4,7 @@ require_once __DIR__ . '/../includes/session.php';
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/h-agenda.php';
 require_once __DIR__ . '/../includes/h-pagos.php';
+require_once __DIR__ . '/../includes/h-graficas.php';   // paginacionCorta()
 
 requireRole('admin', '/Blue/login.php');
 $db = getDB();
@@ -24,6 +25,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $staffId = (int)($_POST['staff_id'] ?? 0) ?: null;
                 $s = $db->prepare("UPDATE appointments SET status='confirmed', staff_id=? WHERE id=?");
                 $s->execute([$staffId, $id]);
+                sincronizarInsumosDeCita($db, $id, (int)currentUser()['id']);   // si estaba completada, devuelve insumos
                 avisarPorCorreoSiCorresponde($db, $id, 'confirmada');
                 setFlash('success', 'Cita confirmada correctamente.');
                 break;
@@ -35,14 +37,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 break;
 
             case 'complete':
-                // Marca la cita como completada y registra el ingreso (una sola
-                // vez por cita) usando el helper compartido, misma regla que en staff/.
-                $db->beginTransaction();
-                $db->prepare("UPDATE appointments SET status='completed' WHERE id=?")->execute([$id]);
-                registrarIngresoCita($db, $id, currentUser()['id']);
-                $db->commit();
-                avisarPorCorreoSiCorresponde($db, $id, 'completada');
-                setFlash('success', 'Cita completada e ingreso registrado.');
+                // Ingreso + descuento de insumos: la misma regla que en staff/.
+                $r = completarCita($db, $id, (int)currentUser()['id']);
+                if ($r['ok']) avisarPorCorreoSiCorresponde($db, $id, 'completada');
+                setFlash($r['ok'] ? 'success' : 'error', textoConAvisos($r['msg'], $r['avisos']));
                 break;
 
             case 'assign':
@@ -218,7 +216,7 @@ function buildUrl(array $overrides): string {
                 </td>
                 <td style="max-width:200px"><?= e($a['services'] ?? '—') ?></td>
                 <td>
-                  <div><?= date('d M Y', strtotime($a['date'])) ?></div>
+                  <div><?= e(fechaCorta($a['date'])) ?></div>
                   <div style="color:var(--muted);font-size:12px"><?= date('g:i A', strtotime($a['time_start'])) ?></div>
                 </td>
                 <td><?= etiquetaProfesional($a['staff_name'], colorDeProfesional($colores, $a['staff_id'] ? (int)$a['staff_id'] : null)) ?></td>
@@ -234,7 +232,7 @@ function buildUrl(array $overrides): string {
                   <?php
                     $detData = [
                         "id"=>(int)$a["id"], "client"=>$a["client_name"], "phone"=>$a["client_phone"], "email"=>$a["client_email"],
-                        "services"=>$a["services"], "date"=>date("d M Y",strtotime($a["date"])),
+                        "services"=>$a["services"], "date"=>fechaCorta($a["date"]),
                         "time"=>date("g:i A",strtotime($a["time_start"]))." – ".date("g:i A",strtotime($a["time_end"])),
                         "staff"=>$a["staff_name"], "staff_color"=>colorDeProfesional($colores, $a["staff_id"] ? (int)$a["staff_id"] : null),
                         "notes"=>$a["notes"], "total"=>formatPrice((float)$a["total_price"]),
@@ -254,7 +252,7 @@ function buildUrl(array $overrides): string {
                     </button>
                     <div class="rowmenu-panel">
                       <?php if ($a['status'] === 'pending'): ?>
-                        <button class="rowmenu-item primary" onclick='openConfirm(<?= json_encode(["id"=>$a["id"],"client"=>$a["client_name"]]) ?>)'>
+                        <button class="rowmenu-item primary" onclick="openConfirm(<?= e(json_encode(["id"=>$a["id"],"client"=>$a["client_name"]])) ?>)">
                           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Confirmar</button>
                         <form method="POST">
                           <input type="hidden" name="action" value="cancel"><input type="hidden" name="id" value="<?= $a['id'] ?>">
@@ -278,9 +276,9 @@ function buildUrl(array $overrides): string {
                       <?php endif; ?>
                       <a class="rowmenu-item" href="/Blue/cita.php?id=<?= (int)$a['id'] ?>">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>Ver estado y pagos</a>
-                      <button class="rowmenu-item" onclick='openDetail(<?= json_encode($detData, JSON_HEX_APOS|JSON_HEX_QUOT) ?>)'>
+                      <button class="rowmenu-item" onclick="openDetail(<?= e(json_encode($detData)) ?>)">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>Detalle</button>
-                      <button class="rowmenu-item" onclick='openEditarCita(<?= json_encode($editData, JSON_HEX_APOS|JSON_HEX_QUOT) ?>)'>
+                      <button class="rowmenu-item" onclick="openEditarCita(<?= e(json_encode($editData)) ?>)">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>Editar</button>
                       <div class="rowmenu-sep"></div>
                       <form method="POST" onsubmit="return confirm('¿Eliminar esta cita?')">
@@ -302,15 +300,7 @@ function buildUrl(array $overrides): string {
 </div>
 
 <!-- Paginación -->
-<?php if ($totalPages > 1): ?>
-  <div class="pagination">
-    <a class="<?= $page <= 1 ? 'disabled' : '' ?>" href="<?= e(buildUrl(['page' => $page - 1])) ?>">‹</a>
-    <?php for ($p = 1; $p <= $totalPages; $p++): ?>
-      <a class="<?= $p === $page ? 'current' : '' ?>" href="<?= e(buildUrl(['page' => $p])) ?>"><?= $p ?></a>
-    <?php endfor; ?>
-    <a class="<?= $page >= $totalPages ? 'disabled' : '' ?>" href="<?= e(buildUrl(['page' => $page + 1])) ?>">›</a>
-  </div>
-<?php endif; ?>
+<?= paginacionCorta($page, $totalPages, fn(int $p) => buildUrl(['page' => $p])) ?>
 
 <!-- Modal: confirmar + asignar -->
 <div class="modal-overlay" id="confirmModal">
@@ -399,7 +389,7 @@ function openDetail(d){
     (d.notes ? `<div style="margin-top:14px"><div style="color:#9ca3af;font-size:12px;margin-bottom:4px">Notas</div><div style="font-size:13px">${escHtml(d.notes)}</div></div>` : '');
 
   // Recordatorio por WhatsApp (mensaje prellenado)
-  const msg = `Hola ${d.client}, te recordamos tu cita en *Blue Therapy*:\n`
+  const msg = `Hola ${d.client}, te recordamos tu cita en *${<?= jsonParaScript([datoNegocio('nombre')]) ?>[0]}*:\n`
             + `Fecha: ${d.date}\nHora: ${d.time}\nServicio: ${d.services || ''}\n\n¡Te esperamos!`;
   const wa = document.getElementById('detailWhats');
   const tel = telWhatsapp(d.phone);
